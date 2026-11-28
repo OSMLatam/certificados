@@ -121,7 +121,7 @@ El folio es el número humano (“certificado AC3 n.º 142”). El `slug` sigue 
 | `issued` | Snapshot incluye `folio`. Put MinIO **antes** del UPDATE `issued` ([10 §4.2.2](./10-diseno-codigo-y-anexos.md)). |
 | Revocación | Conserva el folio. No se reutiliza. |
 | Preview / plantilla | Token `legal.folio` muestra **“—”**. **No** reserva ni incrementa. |
-| `/c/` y verify | Folio del snapshot (AC3 `issued`). Búsqueda pública v1.0: email/documento. Admin **sí** filtra por folio. |
+| `/c/` y verify | Folio del snapshot (AC3 `issued`). Búsqueda pública v1.0: email/documento. En el panel, `GET /api/v1/admin/participants/search` encuentra un folio cuando `q` es ese entero ([HU-6.3](./02-historias-de-usuario.md#hu-63--buscar-participantes-en-el-panel)). |
 | PATCH legal | No acepta `last_folio`. Reset de emergencia = ops SQL. Escribe `audit_log` `instance_legal_patch` (keys cambiadas; no bytes de firma). |
 
 ### 2.5. Firmantes N (decisión cerrada)

@@ -268,6 +268,7 @@ Búsqueda sin resultados: **200** con `{ "items": [] }` y mensaje genérico en U
 | `/admin/users` | 1 | `AdminUsersPage` (solo rol `admin`; HU-7.4) |
 | `/admin/audit` | 1 | `AdminAuditLogPage` (solo rol `admin`; HU-7.5) |
 | `/admin/events` | 1 | `EventsListPage` |
+| `/admin/participants` | 1 | `ParticipantsSearchPage` (HU-6.3) |
 | `/admin/events/:id` | 1 | `EventDetailPage` (participantes, plantillas) |
 | `/admin/events/:id/template` | 1 | `TemplateEditorPage` (Konva) |
 | `/b/:slug` | 2 | `BadgePublicPage` |
@@ -556,7 +557,7 @@ Usar `@nestjs/throttler` (o equivalente) en **todos** los endpoints públicos co
 | `POST /api/v1/public/search` | **10 req/min/IP** (`THROTTLE_SEARCH_*`) | Enumeración de documentos / scraping de titulares |
 | `GET /c/{slug}`, descarga PDF, verify | **60 req/min/IP** (`THROTTLE_PERMALINK_*`) | Barrido de slugs + descarga masiva |
 | `GET /b/{slug}` y JSON OB (Fase 2+) | Mismo bucket permalink o dedicado | Misma razón |
-| Admin autenticado | Sin throttle agresivo; sí auth + CSRF | Panel confiable |
+| Admin autenticado | Sin throttle agresivo, salvo `GET /api/v1/admin/participants/search`: **60/min por usuario** | El resto del panel sigue siendo confiable; esta búsqueda recorre a todas las personas |
 
 - Respuesta ante exceso: **HTTP 429** + `Retry-After`.
 - **IP cliente:** ver §10.1.4 (`TRUST_PROXY`). Sin esto el rate limit no distingue usuarios reales detrás del proxy.
@@ -675,6 +676,7 @@ paths:
   /admin/events/{id}:       GET, PATCH, DELETE
   /admin/events/{id}/venues: GET, POST
   /admin/events/{id}/participants: GET, POST
+  /admin/participants/search: GET          # admin y editor; q, eventId, roleCode, status; pageSize máx. 50
   /admin/events/{id}/participants/import: POST  # multipart CSV
   /admin/events/{id}/participants/import/template: GET  # CSV plantilla
   /admin/events/{id}/templates: GET, POST, PATCH

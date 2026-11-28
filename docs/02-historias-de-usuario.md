@@ -479,6 +479,32 @@ Preferencias “hacer público/privado mi perfil” = [evolución futura](./01-v
 
 ---
 
+### HU-6.3 — Buscar participantes en el panel
+
+**Como** editor o admin,  
+**quiero** buscar a una persona en todos los eventos aunque solo sepa parte del nombre,  
+**para** responder cuando alguien escribe que no encuentra su certificado o no recuerda con qué correo quedó.
+
+| Campo | Valor |
+|-------|-------|
+| Prioridad | Must |
+
+**Criterios de aceptación:**
+
+1. `GET /api/v1/admin/participants/search`. Lo usan los mismos roles que ven los participantes de un evento (admin y editor).
+2. `q` tiene de 2 a 100 caracteres. Filtros opcionales: `eventId`, `roleCode` y estado del certificado. `page` y `pageSize` (máximo 50).
+3. Busca en todos los eventos, también los retirados. No incluye participantes con `erased_at`.
+4. Un resultado coincide si se cumple **cualquiera** de estas condiciones: todas las palabras de `q` aparecen en el nombre, en cualquier orden y sin importar mayúsculas ni tildes; `q` es parte del correo; el documento, ya sin puntos, espacios ni guiones, es igual o prefijo del número guardado; el slug es exacto, aunque `q` sea la URL de `/c/` o `/b/`; en AC3, `q` es un entero y coincide con `certificates.folio`.
+5. La respuesta trae, por persona: id, nombre, evento (id, nombre y fecha), sede, correo, documento (país, tipo y número) y certificados (rol, actividad, estado, slug, `badgeSlug` y, en AC3, folio).
+6. El admin ve correo y documento completos. El editor ve el correo como `an***@gmail.com` y el documento como en la página pública (`CC ******0010`).
+7. Cada búsqueda escribe `audit_log` `participant_search` con `q`, los filtros y el número de resultados. No guarda las filas encontradas.
+8. Como máximo 60 búsquedas por minuto por usuario del panel.
+9. Pantalla `/admin/participants`, enlazada junto a Eventos. Campo con etiqueta, botón Buscar (también con Enter), filtros de evento y estado, tabla con encabezados y el conteo en `role="status"`.
+10. Sin resultados: «No se encontró a nadie con ese dato. Prueba con otra parte del nombre o con el documento.» Con menos de 2 caracteres: «Escribe al menos 2 letras.»
+11. Debajo del buscador se recuerda que el correo no se dice por chat ni por teléfono: se manda el enlace del certificado al contacto que ya tenemos, o se pide buscar con el documento.
+
+---
+
 ## Épica 7 — Administración del sistema
 
 ### HU-7.1 — Autenticación admin vía OAuth OSM

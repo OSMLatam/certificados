@@ -158,6 +158,20 @@ La sede aparece **en el resultado**, no como filtro de búsqueda.
 
 ---
 
+## 3bis. Flujo — Buscar participantes en el panel (HU-6.3)
+
+Alguien escribe porque no encuentra el certificado o no recuerda el correo. El editor o el admin abre **Buscar participantes**.
+
+1. Escribe al menos dos letras: parte del nombre, del correo, el documento, el folio (AC3) o pega la URL de `/c/` o `/b/`.
+2. Puede acotar por evento y por estado del certificado. Enter también busca.
+3. `GET /api/v1/admin/participants/search` recorre todos los eventos, incluidos los retirados, y omite a quien tenga `erased_at`.
+4. El nombre ignora mayúsculas y tildes. Varias palabras tienen que aparecer todas, en cualquier orden. El documento se compara sin puntos, espacios ni guiones, exacto o por prefijo.
+5. La tabla muestra nombre, evento, rol, correo, documento, estado y los enlaces «Ver certificado» y «Ver evento».
+6. El editor ve el correo y el documento enmascarados. El admin los ve completos.
+7. Cada búsqueda deja `audit_log` `participant_search` (`q`, filtros, cantidad). No se guardan las personas encontradas. Tope: 60 búsquedas por minuto por usuario.
+8. Si no hay nadie: «No se encontró a nadie con ese dato. Prueba con otra parte del nombre o con el documento.»
+9. El aviso de la pantalla: no decir el correo por chat ni por teléfono. Mandar el enlace del certificado al contacto que ya tenemos, o pedir que busque con el documento.
+
 ## 4. Flujo — Múltiples roles
 
 ```mermaid
@@ -318,6 +332,8 @@ Badge OSM (u otro) sin certificado:
 | T39 | PATCH rol de usuario (admin) | Fila `user_role_change` con `old_role`/`new_role`; si el INSERT de audit falla → **500** y el rol **no** cambia |
 | T40 | Búsqueda pública solo con teclado | Tab a los campos, Enter envía, error de validación anunciado (no solo color) |
 | T41 | axe en `/` y `/c/{slug}` issued | 0 violaciones **serious** / **critical** |
+| T42 | `GET …/participants/search?q=gomez` | Encuentra «Andrés Gómez» y «GÓMEZ»; «andres gomez» y «gomez andres» encuentran a la misma persona; el documento con puntos encuentra el número guardado; pegar `/c/…` encuentra el certificado; un participante borrado no sale; el editor ve correo y documento enmascarados y el admin completos; hay fila `participant_search`; `q` con `%`, `_` o `'` no devuelve todo |
+| T43 | axe en `/admin/participants` | 0 violaciones **serious** / **critical** |
 
 ---
 
@@ -408,6 +424,7 @@ Contrato completo en `apps/api/openapi.yaml` (generado en Fase 1; ampliado en Fa
 | GET | `/api/v1/admin/users` | 1 | Listar usuarios (solo admin) |
 | PATCH | `/api/v1/admin/users/{id}` | 1 | Asignar rol / `is_active` (solo admin) |
 | GET | `/api/v1/admin/audit-log` | 1 | Audit log (solo admin; HU-7.5) |
+| GET | `/api/v1/admin/participants/search` | 1 | Buscar participantes en todos los eventos (admin y editor; HU-6.3) |
 | CRUD | `/api/v1/admin/...` | 1 | Panel administración |
 | GET | `/b/{slug}` | 2 | Badge público + JSON-LD |
 | GET | `/badges/issuer.json` | 2 | Issuer OB |
