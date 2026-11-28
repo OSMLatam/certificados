@@ -5,6 +5,7 @@ export const AUDIT_ACTIONS = [
   "event_soft_delete",
   "participant_csv_import",
   "participant_update",
+  "participant_search",
   "pregenerated_import",
   "certificate_retry_issue",
   "template_export",
