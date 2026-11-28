@@ -303,7 +303,7 @@ Capacidades OB post-v1.0 (migración a **Open Badges 3.0** + firma/`proof`, webh
 ## 12. LinkedIn y redes
 
 - **Certificados:** Open Graph en `/c/{slug}` (preview), con imagen PNG en `og:image` (`/badges/share.png`). Las redes no usan el SVG de la insignia. Crawlers/preview **no** disparan emisión del PDF ([07](./07-estados-y-ciclo-de-vida.md), [10 §4.2](./10-diseno-codigo-y-anexos.md)).
-- **Badges:** Open Graph en `/b/{slug}` (imagen del badge + título del logro).
+- **Badges:** Open Graph en `/b/{slug}`. `og:image` y `twitter:image` usan el mismo PNG que `/c/` (`/badges/share.png`), con ancho y alto. Las redes no muestran el SVG de la clase.
 - LinkedIn no importa OB nativamente; el permalink con buena preview sigue siendo clave.
 
 ---

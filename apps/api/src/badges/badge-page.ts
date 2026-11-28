@@ -1,6 +1,7 @@
 import { publicDocument, type PublicChrome } from "../certificates/public-chrome";
 import { openGraphTags } from "../certificates/open-graph";
 import type { BadgeJson } from "./open-badges";
+import { SHARE_IMAGE_HEIGHT, SHARE_IMAGE_WIDTH, shareImageUrl } from "./share-image";
 
 export function badgePage(
   slug: string,
@@ -8,7 +9,6 @@ export function badgePage(
   contactEmail: string,
   pageUrl: string,
   jsonLd: BadgeJson | null = null,
-  imageUrl = "",
 ): string {
   const main = `<h1>Insignia</h1>
   <p><a href="/">Buscar mis certificados</a></p>
@@ -103,6 +103,7 @@ fetch("/api/v1/public/badges/" + encodeURIComponent(slug))
     estado.textContent = "No se pudo cargar la insignia.";
   });
 `;
+  const image = shareImageUrl(pageUrl);
   return publicDocument({
     title: "Insignia",
     chrome,
@@ -112,7 +113,9 @@ fetch("/api/v1/public/badges/" + encodeURIComponent(slug))
       title: `Insignia · ${chrome.siteName}`,
       description: "Insignia verificable de un certificado.",
       url: pageUrl,
-      image: imageUrl || undefined,
+      image,
+      imageWidth: image ? SHARE_IMAGE_WIDTH : undefined,
+      imageHeight: image ? SHARE_IMAGE_HEIGHT : undefined,
     })}\n${jsonLdScript(jsonLd)}`,
   });
 }

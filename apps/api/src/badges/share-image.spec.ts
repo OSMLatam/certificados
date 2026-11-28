@@ -29,5 +29,10 @@ describe("share image", () => {
     assert.match(html, /pégalo allí/);
     assert.equal(html.includes("badgr.com"), false);
     assert.equal(html.includes("openbadgepassport.com"), false);
+    assert.match(html, /property="og:image" content="https:\/\/certificados\.osm\.lat\/badges\/share\.png"/);
+    assert.match(html, /property="og:image:width" content="1200"/);
+    assert.match(html, /property="og:image:height" content="630"/);
+    assert.match(html, /name="twitter:image" content="https:\/\/certificados\.osm\.lat\/badges\/share\.png"/);
+    assert.equal(html.includes("default.svg"), false);
   });
 });

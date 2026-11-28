@@ -100,14 +100,7 @@ export class BadgePageController {
     const assertion = await this.prisma.badgeAssertion.findUnique({ where: { slug } });
     const document = assertion ? await assertionJson(this.prisma, this.env.PUBLIC_BASE_URL, assertion.uuid) : null;
     const base = this.env.PUBLIC_BASE_URL.replace(/\/$/, "");
-    return badgePage(
-      slug,
-      chromeFromEnv(this.env),
-      this.env.PRIVACY_CONTACT_EMAIL,
-      `${base}/b/${slug}`,
-      document,
-      badgeImageUrl(this.env.PUBLIC_BASE_URL, this.env.SITE_LOGO_URL),
-    );
+    return badgePage(slug, chromeFromEnv(this.env), this.env.PRIVACY_CONTACT_EMAIL, `${base}/b/${slug}`, document);
   }
 }
 
