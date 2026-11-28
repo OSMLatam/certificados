@@ -719,7 +719,7 @@ Portal de auto-baja del titular = [evolución futura](./01-vision-y-alcance.md#1
 
 1. Muestra nombre del logro, emisor, fecha, estado (válido/revocado).
 2. Enlace a endpoints OB estándar (`assertions/{uuid}.json`).
-3. Botón "Añadir a backpack" (redirect Badgr/Passport u otro compatible).
+3. Botón "Copiar enlace de la insignia", con una instrucción para pegarlo en cualquier mochila. No depende de la dirección de un servicio concreto.
 
 ---
 

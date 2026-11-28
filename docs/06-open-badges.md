@@ -281,7 +281,7 @@ sequenceDiagram
 
 **Assertion JSON:** `revoked: true` + `revocationReason` si hay. `GET /badges/assertions/{uuid}.json` de un revocado responde **200** con esos campos (no 404: el backpack debe enterarse). Invalidar `assertion_json` al revocar.
 
-**`revocationList` (hosted, F2):** `issuer.json` incluye `revocationList` → `GET /badges/revocations.json`: array de IDs/URLs de assertions `revoked`. Lista plana, sin firma. Suficiente para consumidores que no re-leen cada assertion. **Baking** (incrustar JSON en PNG) **no** está en v1.0: la portabilidad es la URL hosted + botón backpack. PNG “horneado” = [01 §11](./01-vision-y-alcance.md#11-evolución-futura-post-v10).
+**`revocationList` (hosted, F2):** `issuer.json` incluye `revocationList` → `GET /badges/revocations.json`: array de IDs/URLs de assertions `revoked`. Lista plana, sin firma. Suficiente para consumidores que no re-leen cada assertion. **Baking** (incrustar JSON en PNG) **no** está en v1.0: la portabilidad es la URL hosted. En `/b/` un botón copia ese enlace para pegarlo en cualquier mochila. PNG “horneado” = [01 §11](./01-vision-y-alcance.md#11-evolución-futura-post-v10).
 
 ---
 
@@ -302,7 +302,7 @@ Capacidades OB post-v1.0 (migración a **Open Badges 3.0** + firma/`proof`, webh
 
 ## 12. LinkedIn y redes
 
-- **Certificados:** Open Graph en `/c/{slug}` (preview). Crawlers/preview **no** disparan emisión del PDF ([07](./07-estados-y-ciclo-de-vida.md), [10 §4.2](./10-diseno-codigo-y-anexos.md)).
+- **Certificados:** Open Graph en `/c/{slug}` (preview), con imagen PNG en `og:image` (`/badges/share.png`). Las redes no usan el SVG de la insignia. Crawlers/preview **no** disparan emisión del PDF ([07](./07-estados-y-ciclo-de-vida.md), [10 §4.2](./10-diseno-codigo-y-anexos.md)).
 - **Badges:** Open Graph en `/b/{slug}` (imagen del badge + título del logro).
 - LinkedIn no importa OB nativamente; el permalink con buena preview sigue siendo clave.
 

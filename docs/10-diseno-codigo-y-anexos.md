@@ -737,13 +737,9 @@ Por **username** (CSV awardees y búsqueda pública): resolver `display_name` �
 Fuente canónica: respuesta `GET /api/0.6/user/{osm_id}` (campos de cuenta / changesets / traces). La query exacta y el parseo se fijan en implementación. El **contrato de producto** (métricas, umbrales, fuente por métrica) está en [06 §5.1](./06-open-badges.md). Mockear en tests.
 
 Otras métricas: ver tabla de fuentes en §5.1 (CSV, Should, o evolución). **No** hay Overpass obligatorio en v1.0.
-### Badgr — redirect backpack (Fase 2)
+### Mochila de insignias (Fase 2)
 
-Plantilla URL (configurable):
-
-```text
-https://api.badgr.io/o/auth?badge={assertion_url}
-```
+`/b/` no redirige a un servicio concreto. Un botón copia la URL de la assertion para pegarla en cualquier mochila.
 
 ---
 

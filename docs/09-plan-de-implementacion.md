@@ -230,7 +230,7 @@ Contratos detallados se generan en Fase 1 (OpenAPI en `apps/api/openapi.yaml`).
 | F2.7 | `legal_snapshot` al pasar a `issued` (AC3: `generated` y `pregenerated`) |
 | F2.8 | Segundo perfil de despliegue (docker compose / ENV `INSTANCE=ac3`) |
 | F2.9 | Open Graph en `/c/` y `/b/` |
-| F2.10 | Botón redirect backpack (Badgr / Open Badge Passport URL template) |
+| F2.10 | En `/b/`, botón "Copiar enlace de la insignia" para pegarlo en cualquier mochila |
 | F2.11 | HU-3.2 preview con datos de ejemplo |
 | F2.12 | Plantilla por rol: **ya entregada en la fase 1** (HU-2.2). La fase 2 no la vuelve a implementar. |
 | F2.13 | Tests unitarios + integración badges, legal_snapshot, revocación (ver §11) |

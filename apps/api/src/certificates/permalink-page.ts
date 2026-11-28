@@ -1,3 +1,4 @@
+import { SHARE_IMAGE_HEIGHT, SHARE_IMAGE_WIDTH, shareImageUrl } from "../badges/share-image";
 import { openGraphTags } from "./open-graph";
 import { publicDocument, type PublicChrome } from "./public-chrome";
 
@@ -112,6 +113,7 @@ fetch("/api/v1/public/certificates/" + encodeURIComponent(slug))
   });
 `;
   const url = pageUrl ?? `/c/${slug}`;
+  const image = shareImageUrl(url);
   return publicDocument({
     title: `${chrome.siteName}: certificado`,
     chrome,
@@ -121,6 +123,9 @@ fetch("/api/v1/public/certificates/" + encodeURIComponent(slug))
       title: `Certificado · ${chrome.siteName}`,
       description: "Página de verificación de un certificado.",
       url,
+      image,
+      imageWidth: image ? SHARE_IMAGE_WIDTH : undefined,
+      imageHeight: image ? SHARE_IMAGE_HEIGHT : undefined,
     }),
   });
 }

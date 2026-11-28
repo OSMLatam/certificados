@@ -217,6 +217,10 @@ describe("phase 2 badges and legal snapshot", () => {
       const page = permalinkPage(assistant.slug, chromeFromEnv(env), env.PRIVACY_CONTACT_EMAIL, `${env.PUBLIC_BASE_URL}/c/${assistant.slug}`);
       assert.match(page, /property="og:url"/);
       assert.match(page, /property="og:title"/);
+      assert.equal(
+        page.includes(`property="og:image" content="${env.PUBLIC_BASE_URL.replace(/\/$/, "")}/badges/share.png"`),
+        true,
+      );
       const badgeHtml = badgePage(
         pendingBadge.slug,
         chromeFromEnv(env),
@@ -226,7 +230,10 @@ describe("phase 2 badges and legal snapshot", () => {
       );
       assert.match(badgeHtml, /property="og:url"/);
       assert.match(badgeHtml, /application\/ld\+json/);
-      assert.match(badgeHtml, /Agregar a Badgr/);
+      assert.match(badgeHtml, /Copiar enlace de la insignia/);
+      assert.match(badgeHtml, /pégalo allí/);
+      assert.equal(badgeHtml.includes("badgr.com"), false);
+      assert.equal(badgeHtml.includes("openbadgepassport.com"), false);
     } finally {
       if (previousLegal) {
         await prisma.instanceLegalSigner.deleteMany({ where: { instanceLegalId: LEGAL_ROW_ID } });

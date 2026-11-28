@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Inject, NotFoundException, Param, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Header, Inject, NotFoundException, Param, Post, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import { isPermalinkSlug } from "@certificados/shared";
 import { z } from "zod";
 import { AdminGuard, type AdminRequest } from "../auth/admin.guard";
@@ -11,6 +11,7 @@ import { ENV } from "../config/env.token";
 import { validationFailed } from "../common/http";
 import { PrismaService } from "../prisma/prisma.service";
 import { badgeImageUrl, DEFAULT_BADGE_SVG } from "./default-badge";
+import { SHARE_PNG } from "./share-image";
 import { revokeBadgeOnly } from "./badge-sync";
 import { assertionJson, classJson, issuerJson, publicBadge, revocationsJson, verifyBadge, verifyCertificate } from "./badge-documents";
 
@@ -34,6 +35,13 @@ export class BadgeDocumentController {
   @Header("Cache-Control", "public, max-age=86400")
   defaultImage(): string {
     return DEFAULT_BADGE_SVG;
+  }
+
+  @Get("share.png")
+  @Header("Content-Type", "image/png")
+  @Header("Cache-Control", "public, max-age=86400")
+  shareImage(): StreamableFile {
+    return new StreamableFile(SHARE_PNG);
   }
 
   @Get("issuer.json")

@@ -69,15 +69,34 @@ fetch("/api/v1/public/badges/" + encodeURIComponent(slug))
       root.append(spec);
     }
     if (data.status === "issued" && data.assertionUrl) {
-      const backpack = document.createElement("p");
-      const badgr = document.createElement("a");
-      badgr.href = "https://badgr.com/earner/add?url=" + encodeURIComponent(data.assertionUrl);
-      badgr.textContent = "Agregar a Badgr";
-      const passport = document.createElement("a");
-      passport.href = "https://openbadgepassport.com/app/badge/info?url=" + encodeURIComponent(data.assertionUrl);
-      passport.textContent = "Agregar a Open Badge Passport";
-      backpack.append(badgr, document.createTextNode(" · "), passport);
-      root.append(backpack);
+      const note = document.createElement("p");
+      note.textContent = "Para guardarla en una mochila de insignias, copia el enlace y pégalo allí.";
+      const address = document.createElement("p");
+      const code = document.createElement("code");
+      code.textContent = data.assertionUrl;
+      address.append(code);
+      const actions = document.createElement("p");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Copiar enlace de la insignia";
+      const status = document.createElement("span");
+      status.setAttribute("role", "status");
+      button.addEventListener("click", () => {
+        const url = data.assertionUrl;
+        const mark = () => { status.textContent = " Enlace copiado."; };
+        const write = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject();
+        write.then(mark, () => {
+          const field = document.createElement("textarea");
+          field.value = url;
+          document.body.append(field);
+          field.select();
+          document.execCommand("copy");
+          field.remove();
+          mark();
+        });
+      });
+      actions.append(button, status);
+      root.append(note, address, actions);
     }
   })
   .catch(() => {
