@@ -35,6 +35,7 @@ export function AdminShell({ title, children }: { title: string; children: (me: 
             <nav aria-label="Panel">
               <a href="/admin">Inicio</a>
               <a href="/admin/events">Eventos</a>
+              <a href="/admin/participants">Buscar participantes</a>
               {me?.role === "admin" ? <a href="/admin/users">Usuarios</a> : null}
               {me?.role === "admin" ? <a href="/admin/audit">Auditoría</a> : null}
               {me?.role === "admin" && me.instance === "ac3" ? <a href="/admin/legal">Datos legales</a> : null}

@@ -7,6 +7,7 @@ import { failureFromBody } from "../admin/form-feedback";
 const ACTIONS: { value: string; label: string }[] = [
   { value: "", label: "Todas" },
   { value: "participant_csv_import", label: "Importación de participantes" },
+  { value: "participant_search", label: "Búsqueda de participantes" },
   { value: "pregenerated_import", label: "Importación de certificados" },
   { value: "event_status_change", label: "Cambio de estado del evento" },
   { value: "event_soft_delete", label: "Evento retirado" },

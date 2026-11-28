@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { AuditPage } from "./audit/AuditPage";
 import { EventPage } from "./admin/EventPage";
+import { ParticipantsSearchPage } from "./admin/ParticipantsSearchPage";
 import { EventsPage } from "./admin/EventsPage";
 import { HomePage } from "./admin/HomePage";
 import { LegalPage } from "./admin/LegalPage";
@@ -19,6 +20,7 @@ function screen() {
   if (path === "/admin/login") return <LoginPage />;
   if (path === "/admin") return <HomePage />;
   if (path === "/admin/events") return <EventsPage />;
+  if (path === "/admin/participants") return <ParticipantsSearchPage />;
   if (path === "/admin/users") return <UsersPage />;
   if (path === "/admin/audit") return <AuditPage />;
   if (path === "/admin/legal") return <LegalPage />;
