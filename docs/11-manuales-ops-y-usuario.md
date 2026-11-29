@@ -34,8 +34,8 @@ Objetivo: otro operador pueda desplegar, respaldar y recuperar la instancia sin 
 8. **Restore** — procedimiento; verificación de que BD y objetos coinciden; no regenerar PDF a ciegas.
 9. **Health y alertas** — `/health`, `/ready` tras deploy. Job periódico: correo a `OPS_ALERT_EMAIL` si hay `failed`, pending con reintentos viejos, o `/ready` mal. **No** alertar certificados `pending` que nadie ha abierto. Sin Prometheus. Ver [10 §8.1](./10-diseno-codigo-y-anexos.md#81-migraciones-rollback-y-alertas-ops--decisión-cerrada).
 10. **Rate limits / PDF** — `THROTTLE_*`, `TRUST_PROXY` (1 detrás de Caddy), **`PDF_CONCURRENCY=1`** (diseño: 50–200 certs/evento; no subir sin más RAM), `PDF_MAX_ISSUE_ATTEMPTS`; síntomas de saturación y certificados `failed`.
-11. **SMTP (F3)** — obligatorio en osm.lat para códigos de vínculo HU-10.5; enlace `/c/` = `send-link` (reenviar = mismo botón; 1 cada 15 min por cert). **No** hay ingesta de rebotes: si el correo no llega, mirar el log del proveedor y corregir el email (`pending`) o revocar+alta (`issued`). Digest `OPS_ALERT_EMAIL` puede usar el mismo SMTP desde F1.
-12. **Redis / BullMQ (F3)** — solo osm.lat jobs.
+11. **SMTP (F3)** — un solo servidor por instancia: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (solo en `.env`). Remitente de la instancia: `MAIL_FROM_DEFAULT` (en osm.lat, `State of the Map Latam <state@osmlatam.org>`). El evento puede poner `mail_from_name`, `mail_from_address` y `reply_to`; si el remitente del evento está vacío, se usa el de la instancia. Reply-To por defecto es el mismo remitente. Solo se guardan direcciones cuyo dominio está en `MAIL_ALLOWED_DOMAINS` (en osm.lat: `osmlatam.org,osm.lat`). **Cada dominio de esa lista necesita SPF y DKIM del proveedor SMTP antes de usarse**; si no, el correo cae en spam o lo rechazan. Sin `SMTP_HOST` o sin un remitente permitido, el botón «Enviar enlace» queda deshabilitado con el texto «Falta configurar el correo de salida». El enlace `/c/` es `send-link` (reenviar = el mismo botón; 1 cada 15 min por certificado, 50 por hora). Cada envío deja `audit_log` `certificate_send_link` con el remitente usado. **No** hay ingesta de rebotes: si el correo no llega, mirar el log del proveedor y corregir el email (`pending`) o revocar+alta (`issued`). El digest `OPS_ALERT_EMAIL` sigue usando `SMTP_FROM` y el mismo servidor.
+12. **Redis / BullMQ (F3)** — solo osm.lat. `REDIS_URL` vacío: no hay job nocturno; un editor igual puede pulsar «Evaluar». Con Redis, el cron `OSM_JOB_CRON` (default `0 3 * * *`, 03:00 UTC) evalúa insignias `osm_api` solo para perfiles con correo vinculado. `mapping_days`, diarios, amigos y notas no salen de la API de usuario: se otorgan con el CSV.
 13. **Upgrade** — backup → `docker compose pull && up -d` (migrate al arrancar) → `/ready`. Si hay que volver atrás: restore del backup, no `migrate down`.
 14. **Instancia AC3** — diferencias (`INSTANCE=ac3`, legal, sin `osm_activity`). Aviso `/privacy` con texto **real** (no placeholder) antes de cargar titulares.
 15. **HU-10.5 /me (osm.lat)** — OAuth mapper, vínculo email, que no es acceso al panel admin.
@@ -48,6 +48,45 @@ cd apps/api && node --import tsx --env-file=../../.env scripts/check-participant
 ```
 
 En el servidor, con el entorno del contenedor ya cargado, el mismo comando desde `apps/api`. Quien opere revisa la lista a mano.
+
+19. **Vaciar los datos de eventos (una sola vez)** — comando de mantenimiento, **no** una migración de Prisma (una migración correría también en AC3). Borra eventos, sedes, participantes, certificados, plantillas, archivos, aserciones y clases `event_role`, y deja el `audit_log` en una sola fila `data_reset`. Conserva usuarios del panel y sus sesiones, el catálogo de roles, la configuración, el emisor de insignias, los datos legales y `_prisma_migrations`. En AC3 además pone `instance_legal.last_folio` en 0; en osm.lat no toca ese contador.
+
+    **Riesgo:** no se puede deshacer desde la aplicación. Hay que restaurar el `pg_dump` (y, si hacen falta los PDF, los objetos listados en el `.txt`). Sin `--instance` igual a `INSTANCE` y sin `--confirm=BORRAR-DATOS-DE-EVENTOS` solo imprime el conteo.
+
+    El ensayo, en el servidor, con el código ya desplegado:
+
+    ```bash
+    cd /home/certifs/certificados
+    mkdir -p /home/certifs/backups
+    docker compose --profile app run --rm --no-deps --user 0 \
+      -v /home/certifs/backups:/backups \
+      -w /app/apps/api \
+      api npm run maintenance:reset-event-data -- --backup-dir=/backups --instance=osm_lat
+    ```
+
+    El definitivo agrega la confirmación. Antes escribe `pg_dump` y la lista de claves de MinIO en `/home/certifs/backups`. Si uno de los dos falla, no borra.
+
+    ```bash
+    docker compose --profile app run --rm --no-deps --user 0 \
+      -v /home/certifs/backups:/backups \
+      -w /app/apps/api \
+      api npm run maintenance:reset-event-data -- \
+      --backup-dir=/backups --instance=osm_lat --confirm=BORRAR-DATOS-DE-EVENTOS
+    ```
+
+    **Restaurar** el respaldo (formato custom de `pg_dump`) sobre la base de esa instancia, con la API detenida para que no escriba en medio:
+
+    ```bash
+    docker compose --profile app stop api
+    docker compose --profile app exec -T postgres pg_restore --clean --if-exists --no-owner -U certificados -d certificados < /home/certifs/backups/certificados-osm_lat-FECHA.dump
+    docker compose --profile app start api
+    ```
+
+    El shell del anfitrión le pasa el archivo a `pg_restore` por la entrada estándar; Postgres no tiene puerto en el anfitrión. El comando deja el `.dump` y el `.txt` legibles para quien entra a `/home/certifs`. Los objetos de MinIO que ya se borraron no vuelven con el `pg_dump`: si todavía hacen falta los PDF, se reponen desde una copia del bucket.
+
+20. **Turnstile (F3)** — `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` en el `.env`, nunca en el repositorio. Si las dos están vacías, la búsqueda, la búsqueda de insignias OSM y el código de `/me` funcionan sin el widget, y el API lo avisa en el log al arrancar. Si las dos tienen valor, el formulario público exige el token.
+
+21. **OAuth público (HU-10.5)** — el mismo client de OSM, con un segundo redirect: `OSM_OAUTH_PUBLIC_REDIRECT_URI` → `https://certificados.osm.lat/api/v1/public/auth/osm/callback`. La cookie es `cert_mapper_session`. No crea usuarios del panel. `/me` lista certificados del correo vinculado e insignias de actividad del `osm_id`.
 
 ### 2.2. Fuera de este runbook
 
