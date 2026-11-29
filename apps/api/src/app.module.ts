@@ -11,13 +11,14 @@ import { ConfigModule } from "./config/config.module";
 import { EventsModule } from "./events/events.module";
 import { HealthModule } from "./health/health.module";
 import { OpsModule } from "./ops/ops-alert.module";
+import { OsmModule } from "./osm/osm.module";
 import { PregeneratedModule } from "./pregenerated/pregenerated.module";
 import { PrismaExceptionFilter } from "./prisma/prisma-exception.filter";
 import { PrismaModule } from "./prisma/prisma.module";
 import { StorageModule } from "./storage/storage.module";
 
 @Module({
-  imports: [ConfigModule, PrismaModule, StorageModule, HealthModule, AuthModule, EventsModule, CertificatesModule, PregeneratedModule, AuditModule, OpsModule, AdminModule, BadgesModule, LegalModule],
+  imports: [ConfigModule, PrismaModule, StorageModule, HealthModule, AuthModule, EventsModule, CertificatesModule, PregeneratedModule, AuditModule, OpsModule, AdminModule, BadgesModule, LegalModule, OsmModule],
   providers: [
     { provide: APP_GUARD, useClass: AdminOriginGuard },
     { provide: APP_FILTER, useClass: PrismaExceptionFilter },

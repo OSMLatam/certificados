@@ -12,10 +12,12 @@ import { SearchThrottleGuard } from "./search-throttle.guard";
 import { PrivacyPageController } from "./privacy.controller";
 import { AboutPageController } from "./about.controller";
 import { HelpPageController } from "./help.controller";
+import { OutboundMail } from "../mail/outbound-mail";
+import { SendLinkController, SendLinkService } from "./send-link.service";
 
 @Module({
   imports: [AuthModule],
-  controllers: [PublicCertificateController, RetryIssueController, PermalinkPageController, RobotsController, SearchController, SearchPageController, PrivacyPageController, AboutPageController, HelpPageController],
-  providers: [IssueService, PdfService, PermalinkThrottleGuard, SearchService, SearchThrottleGuard],
+  controllers: [PublicCertificateController, RetryIssueController, PermalinkPageController, RobotsController, SearchController, SearchPageController, PrivacyPageController, AboutPageController, HelpPageController, SendLinkController],
+  providers: [IssueService, PdfService, PermalinkThrottleGuard, SearchService, SearchThrottleGuard, SendLinkService, OutboundMail],
 })
 export class CertificatesModule {}

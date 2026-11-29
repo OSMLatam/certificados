@@ -59,7 +59,7 @@ export async function classJson(db: BadgeDb, baseUrl: string, classId: string, s
 export async function assertionJson(db: BadgeDb, baseUrl: string, uuid: string): Promise<BadgeJson | null> {
   const assertion = await db.badgeAssertion.findUnique({
     where: { uuid },
-    include: { certificate: { include: { participant: true } }, badgeClass: true },
+    include: { certificate: { include: { participant: true } }, badgeClass: true, osmProfile: true },
   });
   if (!assertion) {
     return null;
@@ -67,15 +67,20 @@ export async function assertionJson(db: BadgeDb, baseUrl: string, uuid: string):
   if (assertion.assertionJson && typeof assertion.assertionJson === "object") {
     return assertion.assertionJson as BadgeJson;
   }
+  const base = baseUrl.replace(/\/$/, "");
+  const email = assertion.certificate?.participant.email ?? assertion.osmProfile?.email ?? null;
   const document = assertionDocument({
     baseUrl,
     uuid: assertion.uuid,
     classId: assertion.badgeClassId,
-    email: assertion.certificate?.participant.email ?? null,
+    email,
     salt: assertion.recipientSalt,
-    fallbackId: assertion.certificateId ?? assertion.id,
+    fallbackId: assertion.certificateId ?? assertion.osmProfile?.osmId.toString() ?? assertion.id,
     issuedOn: assertion.issuedAt ? assertion.issuedAt.toISOString() : assertion.createdAt.toISOString(),
-    evidenceUrl: assertion.certificate ? `${baseUrl.replace(/\/$/, "")}/c/${assertion.certificate.slug}` : null,
+    evidenceUrl: assertion.certificate
+      ? `${base}/c/${assertion.certificate.slug}`
+      : assertion.evidenceUrl,
+    identityUrl: !email && assertion.osmProfile ? `${base}/osm/users/${assertion.osmProfile.osmId.toString()}` : null,
     revoked: assertion.status === "revoked",
     revocationReason: assertion.revokeReason,
   });
@@ -131,7 +136,7 @@ export async function publicBadge(
     className: assertion.badgeClass.name,
     issuerName,
     issuedAt: assertion.issuedAt ? assertion.issuedAt.toISOString() : null,
-    evidencePermalink: assertion.certificate ? `${base}/c/${assertion.certificate.slug}` : null,
+    evidencePermalink: assertion.certificate ? `${base}/c/${assertion.certificate.slug}` : assertion.evidenceUrl,
     assertionUrl: `${base}/badges/assertions/${assertion.uuid}.json`,
     imageUrl: image.url,
     revokedAt: revoked && assertion.revokedAt ? assertion.revokedAt.toISOString() : null,

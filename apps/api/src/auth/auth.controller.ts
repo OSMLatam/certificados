@@ -1,6 +1,7 @@
 import { Controller, Get, Inject, Post, Query, Req, Res, UnauthorizedException } from "@nestjs/common";
 import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
+import { smtpReady } from "../mail/mail-address";
 import { AuthService } from "./auth.service";
 import { sessionCookie } from "./cookies";
 import { createOAuthState, verifyOAuthState } from "./oauth-state";
@@ -54,7 +55,7 @@ export class AuthController {
     if (!user) {
       throw new UnauthorizedException();
     }
-    return { ...user, contactEmail: this.env.PRIVACY_CONTACT_EMAIL, instance: this.env.INSTANCE };
+    return { ...user, contactEmail: this.env.PRIVACY_CONTACT_EMAIL, instance: this.env.INSTANCE, mailConfigured: smtpReady(this.env) };
   }
 
   @Post("logout")

@@ -2,6 +2,7 @@ import "reflect-metadata";
 import path from "node:path";
 import { config as loadDotenv } from "dotenv";
 import { RequestMethod } from "@nestjs/common";
+import { Logger } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
@@ -35,8 +36,14 @@ async function bootstrap(): Promise<void> {
       { path: "privacy", method: RequestMethod.GET },
       { path: "about", method: RequestMethod.GET },
       { path: "help", method: RequestMethod.GET },
+      { path: "me", method: RequestMethod.GET },
+      { path: "osm", method: RequestMethod.GET },
+      { path: "osm/users/:id", method: RequestMethod.GET },
     ],
   });
+  if (!env.TURNSTILE_SITE_KEY || !env.TURNSTILE_SECRET_KEY) {
+    Logger.warn("Turnstile no está configurado. Los formularios públicos funcionan sin él.", "Bootstrap");
+  }
   await app.listen(env.PORT);
 }
 

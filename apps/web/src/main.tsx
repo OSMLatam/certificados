@@ -6,6 +6,7 @@ import { EventPage } from "./admin/EventPage";
 import { ParticipantsSearchPage } from "./admin/ParticipantsSearchPage";
 import { EventsPage } from "./admin/EventsPage";
 import { HomePage } from "./admin/HomePage";
+import { OsmActivityPage } from "./admin/OsmActivityPage";
 import { LegalPage } from "./admin/LegalPage";
 import { LoginPage } from "./admin/LoginPage";
 import { UsersPage } from "./admin/UsersPage";
@@ -23,6 +24,7 @@ function screen() {
   if (path === "/admin/events") return <EventsPage />;
   if (path === "/admin/participants") return <ParticipantsSearchPage />;
   if (path === "/admin/badges") return <BadgesPage />;
+  if (path === "/admin/osm") return <OsmActivityPage />;
   if (path === "/admin/users") return <UsersPage />;
   if (path === "/admin/audit") return <AuditPage />;
   if (path === "/admin/legal") return <LegalPage />;

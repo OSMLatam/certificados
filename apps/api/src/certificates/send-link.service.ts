@@ -1,0 +1,114 @@
+import { Controller, HttpCode, HttpException, Inject, Injectable, NotFoundException, Param, Post, Req, UseGuards } from "@nestjs/common";
+import { AdminGuard, type AdminRequest } from "../auth/admin.guard";
+import type { AppEnv } from "../config/env";
+import { ENV } from "../config/env.token";
+import { validationFailed } from "../common/http";
+import { formatMailbox, instanceMailbox, smtpReady, type Mailbox } from "../mail/mail-address";
+import { OutboundMail, type MailSender } from "../mail/outbound-mail";
+import { PrismaService } from "../prisma/prisma.service";
+
+const PER_CERTIFICATE_MS = 15 * 60 * 1000;
+const PER_INSTANCE_HOUR = 50;
+
+@Injectable()
+export class SendLinkService {
+  constructor(
+    @Inject(ENV) private readonly env: AppEnv,
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+  ) {}
+
+  async send(adminUserId: string, certificateId: string, ipAddress: string | null, mail: MailSender): Promise<{ ok: true }> {
+    if (!smtpReady(this.env)) {
+      throw new HttpException(
+        { statusCode: 503, error: "Service Unavailable", message: "Falta configurar el correo de salida" },
+        503,
+      );
+    }
+    const certificate = await this.prisma.certificate.findUnique({
+      where: { id: certificateId },
+      include: { participant: true, event: true },
+    });
+    if (!certificate || certificate.event.deletedAt) {
+      throw new NotFoundException();
+    }
+    if (!certificate.participant.email || certificate.participant.erasedAt) {
+      throw validationFailed([{ field: "email", message: "Esta persona no tiene correo." }]);
+    }
+    if (certificate.status === "revoked") {
+      throw validationFailed([{ field: "status", message: "El certificado está revocado." }]);
+    }
+    const sinceCertificate = new Date(Date.now() - PER_CERTIFICATE_MS);
+    const recent = await this.prisma.auditLog.count({
+      where: { action: "certificate_send_link", entityId: certificate.id, createdAt: { gte: sinceCertificate } },
+    });
+    if (recent > 0) {
+      throw new HttpException(
+        { statusCode: 429, error: "Too Many Requests", message: "Ese enlace ya se envió hace menos de 15 minutos." },
+        429,
+      );
+    }
+    const sinceHour = new Date(Date.now() - 60 * 60 * 1000);
+    const hourCount = await this.prisma.auditLog.count({
+      where: { action: "certificate_send_link", createdAt: { gte: sinceHour } },
+    });
+    if (hourCount >= PER_INSTANCE_HOUR) {
+      throw new HttpException(
+        { statusCode: 429, error: "Too Many Requests", message: "Se alcanzó el tope de correos de esta hora." },
+        429,
+      );
+    }
+    const from = senderFor(this.env, certificate.event);
+    const replyTo = certificate.event.replyTo?.trim() || from.address;
+    const permalink = `${this.env.PUBLIC_BASE_URL.replace(/\/$/, "")}/c/${certificate.slug}`;
+    await mail.send({
+      from: formatMailbox(from),
+      to: certificate.participant.email,
+      replyTo,
+      subject: `Tu certificado de ${certificate.event.name}`,
+      text: `Hola.\n\nEste es el enlace de tu certificado de ${certificate.event.name}:\n${permalink}\n\n${this.env.SITE_NAME}`,
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        adminUserId,
+        action: "certificate_send_link",
+        entityType: "certificate",
+        entityId: certificate.id,
+        ipAddress,
+        metadata: { from: formatMailbox(from), replyTo },
+      },
+    });
+    return { ok: true };
+  }
+}
+
+@Controller("admin/certificates")
+@UseGuards(AdminGuard)
+export class SendLinkController {
+  constructor(
+    @Inject(SendLinkService) private readonly links: SendLinkService,
+    @Inject(OutboundMail) private readonly mail: OutboundMail,
+  ) {}
+
+  @Post(":id/send-link")
+  @HttpCode(200)
+  send(@Req() request: AdminRequest & { ip?: string }, @Param("id") id: string) {
+    return this.links.send(request.adminUser!.id, id, request.ip ?? null, this.mail);
+  }
+}
+
+function senderFor(
+  env: AppEnv,
+  event: { mailFromName: string | null; mailFromAddress: string | null },
+): Mailbox {
+  const fallback = instanceMailbox(env);
+  if (!fallback) {
+    throw new HttpException(
+      { statusCode: 503, error: "Service Unavailable", message: "Falta configurar el correo de salida" },
+      503,
+    );
+  }
+  if (event.mailFromName && event.mailFromAddress) {
+    return { name: event.mailFromName, address: event.mailFromAddress };
+  }
+  return fallback;
+}

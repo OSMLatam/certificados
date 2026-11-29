@@ -19,6 +19,9 @@ type EventDetail = {
   defaultTemplateId: string | null;
   venueCount: number;
   participantCount: number;
+  mailFromName?: string | null;
+  mailFromAddress?: string | null;
+  replyTo?: string | null;
 };
 
 type Certificate = {
@@ -53,12 +56,12 @@ const DOC_TYPES = ["CC", "CE", "TI"];
 export function EventPage({ eventId }: { eventId: string }) {
   return (
     <AdminShell title="Evento">
-      {(me) => <EventBody eventId={eventId} canErase={me.role === "admin"} />}
+      {(me) => <EventBody eventId={eventId} canErase={me.role === "admin"} mailConfigured={me.mailConfigured === true} />}
     </AdminShell>
   );
 }
 
-function EventBody({ eventId, canErase }: { eventId: string; canErase: boolean }) {
+function EventBody({ eventId, canErase, mailConfigured }: { eventId: string; canErase: boolean; mailConfigured: boolean }) {
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [people, setPeople] = useState<Participant[]>([]);
   const [venues, setVenues] = useState<Venue[]>([]);
@@ -159,8 +162,18 @@ function EventBody({ eventId, canErase }: { eventId: string; canErase: boolean }
           />
         </>
       ) : null}
+      {event ? (
+        <MailSenderForm
+          event={event}
+          onSaved={() => {
+            setSuccess("Remitente guardado.");
+            reload();
+          }}
+          onError={fail}
+        />
+      ) : null}
       <h2>Participantes</h2>
-      <p>Aún no generado: se genera al abrir el enlace. Copia ese enlace; el correo automático llega en una fase posterior.</p>
+      <p>Aún no generado: se genera al abrir el enlace. Puedes copiarlo o enviarlo por correo.</p>
       <ul>
         {people.map((person) => (
           <li key={person.id}>
@@ -182,6 +195,25 @@ function EventBody({ eventId, canErase }: { eventId: string; canErase: boolean }
                       {" · "}
                       <a href={`/b/${certificate.badgeSlug}`}>/b/{certificate.badgeSlug}</a>
                     </>
+                  ) : null}
+                  {certificate.status !== "revoked" && person.email ? (
+                    <button
+                      type="button"
+                      disabled={!mailConfigured}
+                      onClick={() => {
+                        setError(null);
+                        setSuccess("");
+                        void api(`/api/v1/admin/certificates/${certificate.id}/send-link`, { method: "POST" }).then(
+                          () => {
+                            setSuccess("Enlace enviado.");
+                            reload();
+                          },
+                          (reason: unknown) => fail(reason),
+                        );
+                      }}
+                    >
+                      {mailConfigured ? "Enviar enlace" : "Falta configurar el correo de salida"}
+                    </button>
                   ) : null}
                   {certificate.status !== "revoked" ? (
                     <button type="button" onClick={() => setRevokeId(certificate.id)}>
@@ -549,6 +581,45 @@ function personMessage(error: unknown, field: string): string | null {
     return null;
   }
   return error.details.find((detail) => detail.field === field)?.message ?? null;
+}
+
+function MailSenderForm({
+  event,
+  onSaved,
+  onError,
+}: {
+  event: EventDetail;
+  onSaved: () => void;
+  onError: (reason: unknown) => void;
+}) {
+  const [name, setName] = useState(event.mailFromName ?? "");
+  const [address, setAddress] = useState(event.mailFromAddress ?? "");
+  const [replyTo, setReplyTo] = useState(event.replyTo ?? "");
+  return (
+    <form
+      onSubmit={(submit) => {
+        submit.preventDefault();
+        void api(`/api/v1/admin/events/${event.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            mailFromName: name.trim() || null,
+            mailFromAddress: address.trim() || null,
+            replyTo: replyTo.trim() || null,
+          }),
+        }).then(onSaved, onError);
+      }}
+    >
+      <h2>Correo de salida del evento</h2>
+      <p>Si lo dejas vacío, se usa el remitente de la instancia. El dominio tiene que estar autorizado.</p>
+      <label htmlFor="mail-from-name">Nombre del remitente</label>
+      <input id="mail-from-name" value={name} onChange={(input) => setName(input.target.value)} />
+      <label htmlFor="mail-from-address">Dirección del remitente</label>
+      <input id="mail-from-address" type="email" value={address} onChange={(input) => setAddress(input.target.value)} />
+      <label htmlFor="mail-reply-to">Reply-To</label>
+      <input id="mail-reply-to" type="email" value={replyTo} onChange={(input) => setReplyTo(input.target.value)} />
+      <button type="submit">Guardar remitente</button>
+    </form>
+  );
 }
 
 function otherPersonMessages(error: unknown): string[] {

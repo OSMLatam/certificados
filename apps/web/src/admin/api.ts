@@ -7,6 +7,7 @@ export type Me = {
   isActive: boolean;
   contactEmail?: string;
   instance?: "osm_lat" | "ac3";
+  mailConfigured?: boolean;
 };
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {

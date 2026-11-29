@@ -1,3 +1,4 @@
+import { turnstileWidget } from "../osm/turnstile";
 import { publicDocument, type PublicChrome } from "./public-chrome";
 
 const searchScript = `
@@ -36,6 +37,8 @@ form.addEventListener("submit", (event) => {
   for (const [key, value] of data.entries()) {
     if (typeof value === "string" && value.trim()) body[key] = value.trim();
   }
+  const token = document.querySelector("[name='cf-turnstile-response']");
+  if (token && token.value) body.turnstileToken = token.value;
   limpiarCampos();
   estado.setAttribute("role", "status");
   estado.textContent = "Buscando…";
@@ -87,7 +90,8 @@ form.addEventListener("submit", (event) => {
 });
 `;
 
-export function searchPage(chrome: PublicChrome): string {
+export function searchPage(chrome: PublicChrome, siteKey = ""): string {
+  const widget = turnstileWidget(siteKey);
   const main = `<h1>Buscar certificados</h1>
   <p>Escribe tu correo, o el país, el tipo y el número del documento.</p>
   <form id="buscar">
@@ -104,10 +108,11 @@ export function searchPage(chrome: PublicChrome): string {
       <label for="doc-number">Número</label>
       <input id="doc-number" name="docNumber" maxlength="100">
     </fieldset>
+    ${widget.markup}
     <button type="submit">Buscar</button>
   </form>
   <p><a href="/help">¿No encuentras tu certificado? Mira la ayuda</a></p>
   <p id="estado" class="status"></p>
   <ul id="resultados"></ul>`;
-  return publicDocument({ title: `${chrome.siteName}: buscar certificados`, chrome, main, script: searchScript });
+  return publicDocument({ title: `${chrome.siteName}: buscar certificados`, chrome, main, script: searchScript, head: widget.script });
 }

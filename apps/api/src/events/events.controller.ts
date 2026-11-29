@@ -27,6 +27,9 @@ const eventBody = z.object({
   allowedRoles: roleList,
   pregeneratedOnly: z.boolean().optional(),
   status: z.enum(["draft", "active"]).optional(),
+  mailFromName: z.string().trim().max(255).nullable().optional(),
+  mailFromAddress: z.string().trim().max(255).nullable().optional(),
+  replyTo: z.string().trim().max(255).nullable().optional(),
 });
 
 const venueBody = z.object({

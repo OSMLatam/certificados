@@ -1,8 +1,11 @@
 import { parseEventFields } from "@certificados/shared";
-import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
+import { ForbiddenException, Inject, Injectable, Optional } from "@nestjs/common";
 import type { Event, Prisma } from "@prisma/client";
 import { syncEventRoleClasses } from "../badges/badge-sync";
 import { formatDateOnly, parseDateOnly, readRoleCodes, validationFailed } from "../common/http";
+import type { AppEnv } from "../config/env";
+import { ENV } from "../config/env.token";
+import { domainAllowed, isEmailAddress, rejectedDomainMessage } from "../mail/mail-address";
 import { PrismaService } from "../prisma/prisma.service";
 import { activationBlocked, type EventStatusName } from "./event-rules";
 import { EventAccess } from "./event-access";
@@ -16,6 +19,9 @@ export type EventBody = {
   allowedRoles: string[];
   pregeneratedOnly?: boolean;
   status?: EventStatusName;
+  mailFromName?: string | null;
+  mailFromAddress?: string | null;
+  replyTo?: string | null;
 };
 
 export type VenueBody = {
@@ -29,6 +35,7 @@ export class EventsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(EventAccess) private readonly events: EventAccess,
+    @Optional() @Inject(ENV) private readonly env?: AppEnv,
   ) {}
 
   async list(page: number, pageSize: number, includeWithdrawn = false) {
@@ -133,6 +140,7 @@ export class EventsService {
     if (body.allowedRoles !== undefined) data.allowedRoles = body.allowedRoles;
     if (body.pregeneratedOnly !== undefined) data.pregeneratedOnly = body.pregeneratedOnly;
     if (body.status !== undefined) data.status = body.status;
+    this.applyMail(current, body, data);
 
     const event = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.event.update({
@@ -228,6 +236,35 @@ export class EventsService {
     }
   }
 
+  private applyMail(current: Event, body: Partial<EventBody>, data: Prisma.EventUpdateInput): void {
+    if (body.mailFromName === undefined && body.mailFromAddress === undefined && body.replyTo === undefined) {
+      return;
+    }
+    const name = (body.mailFromName !== undefined ? body.mailFromName : current.mailFromName) ?? "";
+    const address = ((body.mailFromAddress !== undefined ? body.mailFromAddress : current.mailFromAddress) ?? "").trim().toLowerCase();
+    const trimmedName = name.trim();
+    if ((trimmedName === "") !== (address === "")) {
+      throw validationFailed([{ field: "mailFromAddress", message: "El remitente del evento necesita nombre y dirección, o ninguno." }]);
+    }
+    if (address && this.env && !domainAllowed(this.env, address)) {
+      throw validationFailed([{ field: "mailFromAddress", message: rejectedDomainMessage(this.env) }]);
+    }
+    if (address && !isEmailAddress(address)) {
+      throw validationFailed([{ field: "mailFromAddress", message: "El remitente no es un correo válido." }]);
+    }
+    const reply = body.replyTo === undefined ? undefined : (body.replyTo ?? "").trim();
+    if (reply && !isEmailAddress(reply)) {
+      throw validationFailed([{ field: "replyTo", message: "El Reply-To no es un correo válido." }]);
+    }
+    if (body.mailFromName !== undefined || body.mailFromAddress !== undefined) {
+      data.mailFromName = trimmedName || null;
+      data.mailFromAddress = address || null;
+    }
+    if (reply !== undefined) {
+      data.replyTo = reply || null;
+    }
+  }
+
   private ensureDateOrder(startDate: string, endDate: string | null | undefined): void {
     if (endDate && endDate < startDate) {
       throw validationFailed([
@@ -264,6 +301,9 @@ export class EventsService {
       status: event.status,
       pregeneratedOnly: event.pregeneratedOnly,
       defaultTemplateId: event.defaultTemplateId,
+      mailFromName: event.mailFromName,
+      mailFromAddress: event.mailFromAddress,
+      replyTo: event.replyTo,
       venueCount: event._count?.venues ?? 0,
       participantCount: event._count?.participants ?? 0,
       withdrawn: event.deletedAt !== null,

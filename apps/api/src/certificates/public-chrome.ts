@@ -61,6 +61,8 @@ export function publicFooter(chrome: PublicChrome): string {
   ${organization}
   <nav aria-label="Sitio">
     <a href="/">Buscar certificados</a>
+    <a href="/osm">Insignias OSM</a>
+    <a href="/me">Mi cuenta</a>
     <a href="/privacy">Datos personales</a>
     <a href="/about">Acerca de</a>
     <a href="/help">Ayuda</a>

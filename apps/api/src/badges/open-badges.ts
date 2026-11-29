@@ -17,27 +17,26 @@ export function assertionDocument(input: {
   fallbackId: string;
   issuedOn: string | null;
   evidenceUrl: string | null;
+  identityUrl?: string | null;
   revoked: boolean;
   revocationReason: string | null;
 }): BadgeJson {
   const base = input.baseUrl.replace(/\/$/, "");
   const identity = badgeIdentity(input.email, input.salt, input.fallbackId);
+  const recipient = !input.email && input.identityUrl
+    ? { type: "IdentityObject", identityType: "url", hashed: false, identity: input.identityUrl }
+    : { type: "email", hashed: true, salt: identity.salt, identity: identity.identity };
   const document: BadgeJson = {
     "@context": "https://w3id.org/openbadges/v2",
     type: "Assertion",
     id: `${base}/badges/assertions/${input.uuid}.json`,
-    recipient: {
-      type: "email",
-      hashed: true,
-      salt: identity.salt,
-      identity: identity.identity,
-    },
+    recipient,
     badge: `${base}/badges/classes/${input.classId}.json`,
     verification: { type: "hosted" },
     issuedOn: input.issuedOn,
   };
   if (input.evidenceUrl) {
-    document.evidence = [{ id: input.evidenceUrl, name: "Certificado" }];
+    document.evidence = [{ id: input.evidenceUrl, name: input.evidenceUrl.includes("/c/") ? "Certificado" : "Perfil de OpenStreetMap" }];
   }
   if (input.revoked) {
     document.revoked = true;

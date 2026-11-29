@@ -13,6 +13,10 @@ export const AUDIT_ACTIONS = [
   "certificate_revoke",
   "badge_image_set",
   "badge_image_clear",
+  "badge_awardees_import",
+  "osm_job_run",
+  "certificate_send_link",
+  "data_reset",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

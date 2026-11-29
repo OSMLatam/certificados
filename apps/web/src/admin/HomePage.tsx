@@ -8,6 +8,8 @@ type Summary = {
   participants: number;
   certificates: { pending: number; issued: number; failed: number };
   badges?: { pending: number; issued: number; revoked: number };
+  permalinks?: number;
+  osmJobs?: { at: string; classId: string; metadata: { ok?: boolean; issued?: number; source?: string } }[];
 };
 
 export function HomePage() {
@@ -40,6 +42,13 @@ function HomeBody() {
           {summary.badges ? (
             <li>
               Insignias: {summary.badges.pending} pendientes, {summary.badges.issued} emitidas, {summary.badges.revoked} revocadas
+            </li>
+          ) : null}
+          {typeof summary.permalinks === "number" ? <li>{summary.permalinks} consultas a enlaces de certificados</li> : null}
+          {summary.osmJobs && summary.osmJobs.length > 0 ? (
+            <li>
+              Últimas evaluaciones OSM:{" "}
+              {summary.osmJobs.map((job) => `${job.metadata.source ?? "job"} ${job.metadata.ok ? "ok" : "con fallos"} (${job.metadata.issued ?? 0})`).join("; ")}
             </li>
           ) : null}
         </ul>
