@@ -17,6 +17,6 @@ import { OsmOAuthClient } from "./osm-oauth.client";
       useFactory: (env: AppEnv) => new OsmOAuthClient(env),
     },
   ],
-  exports: [AuthService, AdminGuard],
+  exports: [AuthService, AdminGuard, OsmOAuthClient],
 })
 export class AuthModule {}
