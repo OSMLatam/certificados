@@ -80,7 +80,9 @@ Son los textos que cambian en cada certificado. Los botones de la izquierda los 
 | Enlace completo | La misma dirección completa |
 | Código QR | Un QR que abre la página del certificado |
 
-**Para ubicar un campo:** haz clic en él sobre el lienzo y arrástralo, o escribe **X** y **Y** en el panel. Las flechas del teclado lo mueven un píxel. En el mismo panel cambias el **tamaño de letra**, el **color**, la **alineación** y la **negrita**. Para el QR, el **tamaño**.
+**Para ubicar un campo:** haz clic en él sobre el lienzo y arrástralo, o escribe **X** y **Y** en el panel. Las flechas del teclado lo mueven un píxel. En el mismo panel cambias el **tamaño de letra**, el **color**, la **alineación**, la **negrita**, el **ancho máximo**, las **líneas máximas** y el **tamaño mínimo**. Para el QR, el **tamaño**.
+
+**Ancho máximo.** Si lo dejas vacío, el texto sale en una sola línea, como las plantillas que ya estaban guardadas. Si escribes un ancho, en píxeles del lienzo, el texto se parte por palabras y no se sale de esa medida. Las líneas respetan la alineación (izquierda, centro o derecha). Si aun así no cabe, la letra baja hasta el **tamaño mínimo**. Si tampoco cabe, la última línea termina en «…». **Líneas máximas** es 1 cuando no indicas otra cosa. Al agregar **Actividad**, el ancho queda en 1500, en dos líneas, con letra mínima de 20. Al agregar **Nombre de la persona**, el ancho queda en 1500, en una línea, con letra mínima de 32. Una plantilla ya guardada no cambia hasta que edites esa capa. Con la capa seleccionada, el lienzo muestra una guía punteada de ese ancho. La vista previa usa la misma medida que el PDF.
 
 **Guarda** cuando termines. Para quitar un campo que no necesitas, selecciónalo y usa **Quitar …**.
 

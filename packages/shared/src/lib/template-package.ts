@@ -1,6 +1,7 @@
 import {
   CERTIFICATE_CANVAS,
   isLegalField,
+  readTextWrap,
   type CertificateLayout,
   type FontFamily,
   type LayoutLayer,
@@ -8,6 +9,7 @@ import {
   type TextLayer,
 } from "./layout";
 
+/** Stays at 1. maxWidth, maxLines and minSize are optional, so a package exported before them still imports. */
 export const TEMPLATE_SCHEMA_VERSION = 1;
 
 const TEXT_FIELDS = [
@@ -27,7 +29,7 @@ const FONT_FAMILIES = ["Noto Sans", "Noto Sans Bold", "Liberation Sans", "Libera
 const ROOT_KEYS = ["meta", "canvas", "layers"] as const;
 const META_KEYS = ["schemaVersion", "exportedAt", "instance", "sourceEventName", "roleCode"] as const;
 const CANVAS_KEYS = ["width", "height", "unit", "paper", "dpi", "orientation"] as const;
-const TEXT_KEYS = ["field", "x", "y", "fontFamily", "fontSize", "align", "color"] as const;
+const TEXT_KEYS = ["field", "x", "y", "fontFamily", "fontSize", "align", "color", "maxWidth", "maxLines", "minSize"] as const;
 const QR_KEYS = ["field", "x", "y", "size"] as const;
 
 export type TemplatePackageIssue = { field: string; message: string };
@@ -197,10 +199,14 @@ function parseLayer(value: unknown, index: number, allowLegal: boolean, issues: 
   if (!color) {
     issues.push({ field: `${path}.color`, message: "debe ser #RRGGBB." });
   }
-  if (x === null || y === null || !fontFamily || fontSize === null || !align || !color) {
+  const wrap = readTextWrap(value, fontSize);
+  if (!wrap.ok) {
+    issues.push({ field: `${path}.${wrap.field}`, message: wrap.message });
+  }
+  if (x === null || y === null || !fontFamily || fontSize === null || !align || !color || !wrap.ok) {
     return null;
   }
-  return { field: value.field as TextLayer["field"], x, y, fontFamily, fontSize, align, color };
+  return { field: value.field as TextLayer["field"], x, y, fontFamily, fontSize, align, color, ...wrap.wrap };
 }
 
 function numberInRange(value: unknown, min: number, max: number): number | null {

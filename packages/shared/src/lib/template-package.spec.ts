@@ -35,6 +35,24 @@ describe("parseTemplatePackage", () => {
     }
   });
 
+  it("keeps schema version 1 when a layer limits its width", () => {
+    const layout = minimalCertificateLayout();
+    const name = layout.layers.find((layer) => layer.field === "full_name");
+    if (!name || name.field === "permalink_qr") {
+      throw new Error("expected the name layer");
+    }
+    name.maxWidth = 1500;
+    name.maxLines = 1;
+    name.minSize = 32;
+    const pack = buildTemplatePackage(layout, meta);
+    expect(pack.meta.schemaVersion).toBe(1);
+    const parsed = parseTemplatePackage(pack, { allowLegal: false });
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.layout.layers.find((layer) => layer.field === "full_name")).toMatchObject({ maxWidth: 1500, maxLines: 1, minSize: 32 });
+    }
+  });
+
   it("rejects legal layers outside AC3 and an unknown property", () => {
     const pack = buildTemplatePackage(minimalCertificateLayout(), meta);
     pack.layers.push({

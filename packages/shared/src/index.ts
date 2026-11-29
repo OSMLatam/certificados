@@ -46,5 +46,8 @@ export {
   parseCertificateLayout,
 } from "./lib/layout";
 export type { CertificateLayout, LayoutLayer, QrLayer, TextLayer } from "./lib/layout";
+export { fitLayerText, fitText, measureCertificateText, TEXT_WRAP_DEFAULTS } from "./lib/text-fit";
+export type { FittedText } from "./lib/text-fit";
+export { readTrueType } from "./lib/truetype";
 export { buildTemplatePackage, parseTemplatePackage, TEMPLATE_SCHEMA_VERSION } from "./lib/template-package";
 export type { TemplatePackageIssue, TemplatePackageMeta } from "./lib/template-package";

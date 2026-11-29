@@ -1,4 +1,4 @@
-import type { CertificateLayout, LayoutLayer } from "@certificados/shared";
+import { fitLayerText, type CertificateLayout, type LayoutLayer } from "@certificados/shared";
 
 export type CertificateValues = {
   full_name: string;
@@ -58,7 +58,12 @@ function renderLayer(layer: LayoutLayer, values: CertificateValues, qrSvg: strin
   const font = FAMILY[layer.fontFamily] ?? FAMILY["Liberation Sans"]!;
   const shift = layer.align === "center" ? "transform:translateX(-50%);" : layer.align === "right" ? "transform:translateX(-100%);" : "";
   const text = values[layer.field] ?? "";
-  return `<div class="layer" style="left:${mm(layer.x)};top:${mm(layer.y)};${shift}font-family:'${font.family}';font-weight:${font.weight};font-size:${mm(layer.fontSize)};color:${layer.color};text-align:${layer.align}">${escapeHtml(text)}</div>`;
+  if (layer.maxWidth === undefined) {
+    return `<div class="layer" style="left:${mm(layer.x)};top:${mm(layer.y)};${shift}font-family:'${font.family}';font-weight:${font.weight};font-size:${mm(layer.fontSize)};color:${layer.color};text-align:${layer.align}">${escapeHtml(text)}</div>`;
+  }
+  const fitted = fitLayerText(layer, text);
+  const body = fitted.lines.map((line) => escapeHtml(line)).join("\n");
+  return `<div class="layer" style="left:${mm(layer.x)};top:${mm(layer.y)};${shift}width:${mm(layer.maxWidth)};font-family:'${font.family}';font-weight:${font.weight};font-size:${mm(fitted.fontSize)};line-height:${fitted.lineHeight};color:${layer.color};text-align:${layer.align}">${body}</div>`;
 }
 
 function mm(value: number): string {

@@ -9,7 +9,11 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "baseUrl": ".",
+    "paths": {
+      "@certificados/shared/text-fit": ["../../packages/shared/src/lib/text-fit.ts"]
+    }
   },
   "include": ["src"],
   "exclude": ["src/**/*.spec.ts"]

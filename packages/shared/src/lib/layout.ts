@@ -1,3 +1,5 @@
+import { TEXT_WRAP_DEFAULTS } from "./text-fit";
+
 export const CERTIFICATE_CANVAS = {
   width: 1754,
   height: 1240,
@@ -32,6 +34,12 @@ export type TextLayer = {
   fontSize: number;
   align: "left" | "center" | "right";
   color: string;
+  /** Canvas pixels. Absent on templates saved before wrapping existed. */
+  maxWidth?: number;
+  /** Defaults to 1 when maxWidth is set and this is omitted. */
+  maxLines?: number;
+  /** Smallest font size when the text still does not fit. Defaults to fontSize. */
+  minSize?: number;
 };
 
 export type QrLayer = {
@@ -84,7 +92,7 @@ export function minimalCertificateLayout(): CertificateLayout {
     canvas: { ...CERTIFICATE_CANVAS },
     layers: [
       text("event_name", 877, 260, "Liberation Sans", 36),
-      text("full_name", 877, 460, "Liberation Sans Bold", 64),
+      { ...text("full_name", 877, 460, "Liberation Sans Bold", 64), ...TEXT_WRAP_DEFAULTS.full_name },
       text("role_label", 877, 580, "Liberation Sans", 32),
       text("event_date", 877, 680, "Liberation Sans", 24),
       text("venue_name", 877, 760, "Liberation Sans", 22),
@@ -166,10 +174,41 @@ function parseLayer(value: unknown): { ok: true; layer: LayoutLayer } | { ok: fa
   if (typeof color !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(color)) {
     return { ok: false, message: `El color de ${value.field} tiene que ser #RRGGBB.` };
   }
+  const wrap = readTextWrap(value, fontSize);
+  if (!wrap.ok) {
+    return { ok: false, message: wrap.message.replace("esta capa", value.field) };
+  }
   return {
     ok: true,
-    layer: { field: value.field, x: value.x, y: value.y, fontFamily, fontSize, align, color },
+    layer: { field: value.field, x: value.x, y: value.y, fontFamily, fontSize, align, color, ...wrap.wrap },
   };
+}
+
+export function readTextWrap(
+  value: Record<string, unknown>,
+  fontSize: number | null,
+): { ok: true; wrap: Pick<TextLayer, "maxWidth" | "maxLines" | "minSize"> } | { ok: false; field: "maxWidth" | "maxLines" | "minSize"; message: string } {
+  const wrap: Pick<TextLayer, "maxWidth" | "maxLines" | "minSize"> = {};
+  if (value.maxWidth !== undefined) {
+    if (!isCanvasLength(value.maxWidth)) {
+      return { ok: false, field: "maxWidth", message: "El ancho máximo de esta capa tiene que estar entre 1 y 1754." };
+    }
+    wrap.maxWidth = value.maxWidth;
+  }
+  if (value.maxLines !== undefined) {
+    if (!isWhole(value.maxLines) || value.maxLines < 1 || value.maxLines > 10) {
+      return { ok: false, field: "maxLines", message: "Las líneas máximas de esta capa tienen que estar entre 1 y 10." };
+    }
+    wrap.maxLines = value.maxLines;
+  }
+  if (value.minSize !== undefined) {
+    const ceiling = fontSize ?? 200;
+    if (typeof value.minSize !== "number" || !Number.isFinite(value.minSize) || value.minSize < 8 || value.minSize > ceiling) {
+      return { ok: false, field: "minSize", message: "El tamaño mínimo de esta capa tiene que estar entre 8 y el tamaño de letra." };
+    }
+    wrap.minSize = value.minSize;
+  }
+  return { ok: true, wrap };
 }
 
 function text(
@@ -192,6 +231,14 @@ function isTextField(field: string): field is TextLayer["field"] {
 
 function isCoordinate(value: unknown, max: number): value is number {
   return typeof value === "number" && value >= 0 && value <= max && Number.isFinite(value);
+}
+
+function isCanvasLength(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= 1754;
+}
+
+function isWhole(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

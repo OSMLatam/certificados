@@ -1,3 +1,4 @@
+import { fitLayerText, TEXT_WRAP_DEFAULTS } from "@certificados/shared/text-fit";
 import { useEffect, useRef, useState } from "react";
 import { FormAlert } from "../admin/FormAlert";
 import { CopySourceSelect } from "./CopySourceSelect";
@@ -36,6 +37,9 @@ type TextLayer = {
   fontSize: number;
   align: "left" | "center" | "right";
   color: string;
+  maxWidth?: number;
+  maxLines?: number;
+  minSize?: number;
 };
 
 type QrLayer = { field: "permalink_qr"; x: number; y: number; size: number };
@@ -80,9 +84,34 @@ export function TemplateEditor({ eventId }: { eventId: string }) {
   const [previewBackground, setPreviewBackground] = useState<HTMLImageElement | null>(null);
   const [eventDate, setEventDate] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
+  const [fontsReady, setFontsReady] = useState(false);
   const [legalFields, setLegalFields] = useState<{ field: string; label: string }[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (typeof FontFace === "undefined") {
+      return;
+    }
+    let cancelled = false;
+    void Promise.all([
+      new FontFace("Liberation Sans", "url(/fonts/LiberationSans-Regular.ttf)", { weight: "400" }).load(),
+      new FontFace("Liberation Sans", "url(/fonts/LiberationSans-Bold.ttf)", { weight: "700" }).load(),
+    ])
+      .then((faces) => {
+        if (cancelled) {
+          return;
+        }
+        for (const face of faces) {
+          document.fonts.add(face);
+        }
+        setFontsReady(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     void loadTemplates(eventId).then(
@@ -195,7 +224,16 @@ export function TemplateEditor({ eventId }: { eventId: string }) {
     const layer: LayoutLayer =
       field === "permalink_qr"
         ? { field: "permalink_qr", x: QR_MARGIN, y: CANVAS_HEIGHT - QR_SIZE - QR_MARGIN, size: QR_SIZE }
-        : { field, x: 877, y: 400, fontFamily: "Liberation Sans", fontSize: 32, align: "center", color: "#1a1a1a" };
+        : {
+            field,
+            x: 877,
+            y: 400,
+            fontFamily: "Liberation Sans",
+            fontSize: 32,
+            align: "center",
+            color: "#1a1a1a",
+            ...(field === "activity_title" || field === "full_name" ? TEXT_WRAP_DEFAULTS[field] : {}),
+          };
     setSelected(layout.layers.length);
     setLayout({ ...layout, layers: [...layout.layers, layer] });
   }
@@ -491,7 +529,43 @@ export function TemplateEditor({ eventId }: { eventId: string }) {
                   min={8}
                   max={200}
                   value={current.fontSize}
-                  onChange={(event) => patchLayer(selected, { fontSize: clamp(Number(event.target.value), 200) })}
+                  onChange={(event) => {
+                    const fontSize = clamp(Number(event.target.value), 200);
+                    patchLayer(selected, {
+                      fontSize,
+                      minSize: current.minSize !== undefined && current.minSize > fontSize ? fontSize : current.minSize,
+                    });
+                  }}
+                />
+                <label htmlFor="layer-max-width">Ancho máximo</label>
+                <input
+                  id="layer-max-width"
+                  type="number"
+                  min={1}
+                  max={1754}
+                  value={current.maxWidth ?? ""}
+                  placeholder="sin límite"
+                  onChange={(event) => patchLayer(selected, { maxWidth: optionalNumber(event.target.value, 1, 1754) })}
+                />
+                <label htmlFor="layer-max-lines">Líneas máximas</label>
+                <input
+                  id="layer-max-lines"
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={current.maxLines ?? ""}
+                  placeholder="1"
+                  onChange={(event) => patchLayer(selected, { maxLines: optionalWhole(event.target.value, 1, 10) })}
+                />
+                <label htmlFor="layer-min-size">Tamaño mínimo</label>
+                <input
+                  id="layer-min-size"
+                  type="number"
+                  min={8}
+                  max={current.fontSize}
+                  value={current.minSize ?? ""}
+                  placeholder={String(current.fontSize)}
+                  onChange={(event) => patchLayer(selected, { minSize: optionalNumber(event.target.value, 8, current.fontSize) })}
                 />
                 <label htmlFor="layer-color">Color</label>
                 <input id="layer-color" type="color" value={current.color} onChange={(event) => patchLayer(selected, { color: event.target.value })} />
@@ -587,6 +661,7 @@ export function TemplateEditor({ eventId }: { eventId: string }) {
                   layer={layer}
                   label={FIELDS.find((field) => field.field === layer.field)?.label ?? layer.field}
                   sample={sampleFor(layer.field, eventDate)}
+                  fontsReady={fontsReady}
                   selected={index === selected}
                   onSelect={() => setSelected(index)}
                   onMove={(x, y) => patchLayer(index, { x, y })}
@@ -604,6 +679,7 @@ function EditorLayer({
   layer,
   label,
   sample,
+  fontsReady,
   selected,
   onSelect,
   onMove,
@@ -611,6 +687,7 @@ function EditorLayer({
   layer: LayoutLayer;
   label: string;
   sample: string;
+  fontsReady: boolean;
   selected: boolean;
   onSelect: () => void;
   onMove: (x: number, y: number) => void;
@@ -619,7 +696,7 @@ function EditorLayer({
   const [width, setWidth] = useState(0);
   useEffect(() => {
     setWidth(textRef.current?.width() ?? 0);
-  }, [sample, layer]);
+  }, [sample, layer, fontsReady]);
 
   if (isQr(layer)) {
     return (
@@ -630,17 +707,29 @@ function EditorLayer({
       </Group>
     );
   }
-  const offsetX = layer.align === "center" ? width / 2 : layer.align === "right" ? width : 0;
+  const fitted = fitLayerText(layer, sample);
+  const drawn = fitted.lines.join("\n");
+  const boxWidth = layer.maxWidth;
+  const offsetX = boxWidth ? (layer.align === "center" ? boxWidth / 2 : layer.align === "right" ? boxWidth : 0) : layer.align === "center" ? width / 2 : layer.align === "right" ? width : 0;
+  const blockHeight = fitted.lines.length * fitted.fontSize * fitted.lineHeight;
   const bold = layer.fontFamily.endsWith("Bold");
   return (
     <Group x={layer.x} y={layer.y} draggable onClick={onSelect} onTap={onSelect} onDragEnd={(event) => onMove(event.target.x(), event.target.y())}>
-      {selected ? <Rect x={-offsetX - 8} y={-8} width={Math.max(width, 40) + 16} height={layer.fontSize + 16} stroke="#0b3d0b" strokeWidth={4} /> : null}
+      {selected && boxWidth ? (
+        <Rect x={-offsetX} y={0} width={boxWidth} height={blockHeight} stroke="#1d4e89" dash={[12, 8]} strokeWidth={3} listening={false} />
+      ) : null}
+      {selected && !boxWidth ? <Rect x={-offsetX - 8} y={-8} width={Math.max(width, 40) + 16} height={layer.fontSize + 16} stroke="#0b3d0b" strokeWidth={4} /> : null}
       {selected ? <Text text={label} x={-offsetX} y={-32} fontSize={22} fill="#0b3d0b" /> : null}
       <Text
         ref={textRef}
-        text={sample}
+        key={fontsReady ? "ready" : "fallback"}
+        text={drawn}
+        width={boxWidth}
         offsetX={offsetX}
-        fontSize={layer.fontSize}
+        align={boxWidth ? layer.align : undefined}
+        wrap={boxWidth ? "none" : undefined}
+        lineHeight={boxWidth ? fitted.lineHeight : undefined}
+        fontSize={fitted.fontSize}
         fontFamily="Liberation Sans, Noto Sans, sans-serif"
         fontStyle={bold ? "bold" : "normal"}
         fill={layer.color}
@@ -757,6 +846,22 @@ async function loadTemplates(eventId: string): Promise<{ items: TemplateRecord[]
 
 function isQr(layer: LayoutLayer): layer is QrLayer {
   return layer.field === "permalink_qr" && "size" in layer;
+}
+
+function optionalNumber(value: string, min: number, max: number): number | undefined {
+  if (value.trim() === "") {
+    return undefined;
+  }
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return undefined;
+  }
+  return Math.min(max, Math.max(min, parsed));
+}
+
+function optionalWhole(value: string, min: number, max: number): number | undefined {
+  const parsed = optionalNumber(value, min, max);
+  return parsed === undefined ? undefined : Math.round(parsed);
 }
 
 function clamp(value: number, max = CANVAS_WIDTH): number {
