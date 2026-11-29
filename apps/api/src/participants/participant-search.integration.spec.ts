@@ -55,7 +55,7 @@ describe("participant search", () => {
       const andres = await participants.create(event.id, {
         fullName: "Andrés Gómez",
         email,
-        roles: ["asistente"],
+        roles: ["asistente", "voluntario"],
         venueCode: venue.code,
         countryCode: "CO",
         docTypeCode: "CC",
@@ -96,14 +96,25 @@ describe("participant search", () => {
       const inEvent = { eventId: event.id, page: 1, pageSize: 20 } as const;
       const byName = await search.search({ id: admin.id, role: "admin" }, { q: "gomez", ...inEvent }, "127.0.0.1");
       assert.deepEqual(byName.items.map((item) => item.fullName).sort(), ["Andrés Gómez", "GÓMEZ"]);
-      const withdrawnHit = await search.search({ id: admin.id, role: "admin" }, { q: "quiteria gomez", page: 1, pageSize: 20 }, null);
-      assert.equal(withdrawnHit.items.some((item) => item.fullName === "Quiteria Gómez" && item.event.id === withdrawn.id), true);
+      const withdrawnHidden = await search.search({ id: admin.id, role: "admin" }, { q: "quiteria gomez", page: 1, pageSize: 20 }, null);
+      assert.equal(withdrawnHidden.items.some((item) => item.event.id === withdrawn.id), false);
+      const withdrawnHit = await search.search(
+        { id: admin.id, role: "admin" },
+        { q: "quiteria gomez", includeWithdrawn: true, page: 1, pageSize: 20 },
+        null,
+      );
+      const withdrawnPerson = withdrawnHit.items.find((item) => item.event.id === withdrawn.id);
+      assert.equal(withdrawnPerson?.fullName, "Quiteria Gómez");
+      assert.equal(withdrawnPerson?.event.withdrawn, true);
+      assert.equal(withdrawnPerson?.certificates.length, 1);
       const eitherOrder = await Promise.all([
         search.search({ id: admin.id, role: "admin" }, { q: "andres gomez", ...inEvent }, null),
         search.search({ id: admin.id, role: "admin" }, { q: "gomez andres", ...inEvent }, null),
       ]);
       for (const page of eitherOrder) {
         assert.deepEqual(page.items.map((item) => item.fullName), ["Andrés Gómez"]);
+        assert.equal(page.items[0]?.certificates.length, 2);
+        assert.equal(page.items[0]?.event.withdrawn, false);
       }
 
       const byDocument = await search.search({ id: admin.id, role: "admin" }, { q: dotted, ...inEvent }, null);
@@ -162,12 +173,18 @@ describe("participant search", () => {
         orderBy: { createdAt: "asc" },
       });
       assert.equal(audits.length > 0, true);
-      const first = audits[0]?.metadata as { q?: string; resultCount?: number; eventId?: string; items?: unknown };
+      const first = audits[0]?.metadata as { q?: string; resultCount?: number; eventId?: string; includeWithdrawn?: boolean; items?: unknown };
       assert.equal(first.q, "gomez");
       assert.equal(first.eventId, event.id);
+      assert.equal(first.includeWithdrawn, false);
       assert.equal(first.resultCount, 2);
       assert.equal(first.items, undefined);
       assert.equal(JSON.stringify(first).includes(email), false);
+      const shownAudit = audits.find((entry) => {
+        const meta = entry.metadata as { q?: string; includeWithdrawn?: boolean };
+        return meta.q === "quiteria gomez" && meta.includeWithdrawn === true;
+      });
+      assert.ok(shownAudit);
     } finally {
       if (eventIds.length > 0) {
         await prisma.event.updateMany({ where: { id: { in: eventIds } }, data: { defaultTemplateId: null, deletedAt: null } });

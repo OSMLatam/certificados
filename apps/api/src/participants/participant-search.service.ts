@@ -30,7 +30,7 @@ type SearchCertificate = {
 export type ParticipantSearchItem = {
   id: string;
   fullName: string;
-  event: { id: string; name: string; startDate: string };
+  event: { id: string; name: string; startDate: string; withdrawn: boolean };
   venue: { id: string; name: string } | null;
   email: string | null;
   document: { countryCode: string; docTypeCode: string; docNumber: string } | null;
@@ -86,6 +86,7 @@ export class ParticipantSearchService {
           eventId: query.eventId ?? null,
           roleCode: query.roleCode ?? null,
           status: query.status ?? null,
+          includeWithdrawn: query.includeWithdrawn === true,
           resultCount: total,
         },
       },
@@ -95,6 +96,9 @@ export class ParticipantSearchService {
 
   private where(query: ParticipantSearchQuery): Prisma.Sql {
     const filters = [Prisma.sql`p.erased_at IS NULL`, this.match(query)];
+    if (!query.includeWithdrawn) {
+      filters.push(Prisma.sql`EXISTS (SELECT 1 FROM events e WHERE e.id = p.event_id AND e.deleted_at IS NULL)`);
+    }
     if (query.eventId) {
       filters.push(Prisma.sql`p.event_id = ${query.eventId}::uuid`);
     }
@@ -163,7 +167,7 @@ export class ParticipantSearchService {
       countryCode: string | null;
       docTypeCode: string | null;
       docNumber: string | null;
-      event: { id: string; name: string; startDate: Date };
+      event: { id: string; name: string; startDate: Date; deletedAt: Date | null };
       venue: { id: string; name: string } | null;
       certificates: Array<{
         roleCode: string;
@@ -194,7 +198,12 @@ export class ParticipantSearchService {
     return {
       id: person.id,
       fullName: person.fullName,
-      event: { id: person.event.id, name: person.event.name, startDate: formatDateOnly(person.event.startDate) },
+      event: {
+        id: person.event.id,
+        name: person.event.name,
+        startDate: formatDateOnly(person.event.startDate),
+        withdrawn: person.event.deletedAt !== null,
+      },
       venue: person.venue ? { id: person.venue.id, name: person.venue.name } : null,
       email: person.email ? (reveal ? person.email : maskEmail(person.email)) : null,
       document: this.document(person, reveal),

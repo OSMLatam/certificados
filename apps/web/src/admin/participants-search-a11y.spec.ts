@@ -53,6 +53,15 @@ describe("participant search accessibility", () => {
                   badgeSlug: "badgeSLUG123",
                   folio: null,
                 },
+                {
+                  roleCode: "voluntario",
+                  roleLabel: "Voluntario",
+                  activityTitle: null,
+                  status: "pending",
+                  slug: "CdE456uvW345",
+                  badgeSlug: null,
+                  folio: null,
+                },
               ],
             },
           ],
@@ -83,6 +92,11 @@ describe("participant search accessibility", () => {
       assert.match(dom.document.body.textContent ?? "", /1 resultado/);
       assert.match(dom.document.body.textContent ?? "", /no se lo digas por chat ni por teléfono/);
       assert.equal(dom.document.querySelector("table th")?.textContent, "Nombre");
+      const bodyRows = [...dom.document.querySelectorAll("tbody tr")];
+      assert.equal(bodyRows.length, 2);
+      assert.equal(bodyRows[0]?.querySelector("td")?.getAttribute("rowspan"), "2");
+      assert.equal(bodyRows[1]?.querySelectorAll("td").length, 3);
+      assert.equal(dom.document.querySelector<HTMLInputElement>("#participant-withdrawn")?.checked, false);
       const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${dom.document.title}</title><style>${styles}</style></head><body>${dom.document.body.innerHTML}</body></html>`;
       const page = await browser.newPage();
       await page.setContent(html, { waitUntil: "domcontentloaded" });

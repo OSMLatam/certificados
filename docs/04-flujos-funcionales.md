@@ -163,12 +163,12 @@ La sede aparece **en el resultado**, no como filtro de búsqueda.
 Alguien escribe porque no encuentra el certificado o no recuerda el correo. El editor o el admin abre **Buscar participantes**.
 
 1. Escribe al menos dos letras: parte del nombre, del correo, el documento, el folio (AC3) o pega la URL de `/c/` o `/b/`.
-2. Puede acotar por evento y por estado del certificado. Enter también busca.
-3. `GET /api/v1/admin/participants/search` recorre todos los eventos, incluidos los retirados, y omite a quien tenga `erased_at`.
+2. Puede acotar por evento y por estado del certificado. La casilla «Incluir eventos retirados» viene desmarcada: el selector y la búsqueda usan solo eventos vigentes. Si se marca, el selector también lista los retirados con «(retirado)» y la búsqueda manda `includeWithdrawn=true`. Enter también busca.
+3. `GET /api/v1/admin/participants/search` recorre los eventos no retirados. Con `includeWithdrawn=true` incluye los retirados y cada evento trae `withdrawn`. Omite a quien tenga `erased_at`. Una persona con varios certificados es un solo resultado.
 4. El nombre ignora mayúsculas y tildes. Varias palabras tienen que aparecer todas, en cualquier orden. El documento se compara sin puntos, espacios ni guiones, exacto o por prefijo.
-5. La tabla muestra nombre, evento, rol, correo, documento, estado y los enlaces «Ver certificado» y «Ver evento».
+5. La tabla muestra nombre, evento, rol, correo, documento, estado y los enlaces «Ver certificado» y «Ver evento». Si hay varios certificados, el nombre, el correo y el documento aparecen solo en la primera fila. Un evento retirado se marca «(retirado)».
 6. El editor ve el correo y el documento enmascarados. El admin los ve completos.
-7. Cada búsqueda deja `audit_log` `participant_search` (`q`, filtros, cantidad). No se guardan las personas encontradas. Tope: 60 búsquedas por minuto por usuario.
+7. Cada búsqueda deja `audit_log` `participant_search` (`q`, filtros, `includeWithdrawn`, cantidad). No se guardan las personas encontradas. Tope: 60 búsquedas por minuto por usuario.
 8. Si no hay nadie: «No se encontró a nadie con ese dato. Prueba con otra parte del nombre o con el documento.»
 9. El aviso de la pantalla: no decir el correo por chat ni por teléfono. Mandar el enlace del certificado al contacto que ya tenemos, o pedir que busque con el documento.
 
@@ -424,7 +424,7 @@ Contrato completo en `apps/api/openapi.yaml` (generado en Fase 1; ampliado en Fa
 | GET | `/api/v1/admin/users` | 1 | Listar usuarios (solo admin) |
 | PATCH | `/api/v1/admin/users/{id}` | 1 | Asignar rol / `is_active` (solo admin) |
 | GET | `/api/v1/admin/audit-log` | 1 | Audit log (solo admin; HU-7.5) |
-| GET | `/api/v1/admin/participants/search` | 1 | Buscar participantes en todos los eventos (admin y editor; HU-6.3) |
+| GET | `/api/v1/admin/participants/search` | 1 | Buscar participantes; por defecto solo eventos vigentes (`includeWithdrawn=true` incluye retirados; admin y editor; HU-6.3) |
 | CRUD | `/api/v1/admin/...` | 1 | Panel administración |
 | GET | `/b/{slug}` | 2 | Badge público + JSON-LD |
 | GET | `/badges/issuer.json` | 2 | Issuer OB |

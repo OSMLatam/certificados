@@ -9,6 +9,10 @@ const querySchema = z.object({
   eventId: z.string().uuid("El evento no es válido.").optional(),
   roleCode: z.string().trim().min(1).max(50).optional(),
   status: certificateStatus.optional(),
+  includeWithdrawn: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) => value === "true"),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(50).default(20),
 });
@@ -18,6 +22,7 @@ export type ParticipantSearchQuery = {
   eventId?: string;
   roleCode?: string;
   status?: z.infer<typeof certificateStatus>;
+  includeWithdrawn?: boolean;
   page: number;
   pageSize: number;
 };

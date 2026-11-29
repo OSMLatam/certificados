@@ -56,6 +56,10 @@ const pageQuery = z.object({
   pageSize: z.coerce.number().int().positive().max(100).default(20),
 });
 
+const eventListQuery = pageQuery.extend({
+  includeWithdrawn: z.enum(["true", "false"]).optional(),
+});
+
 type RequestWithIp = AdminRequest & { ip?: string };
 
 @Controller("admin/events")
@@ -68,8 +72,8 @@ export class EventsController {
 
   @Get()
   list(@Query() query: unknown) {
-    const page = parse(pageQuery, query);
-    return this.events.list(page.page ?? 1, page.pageSize ?? 20);
+    const page = parse(eventListQuery, query);
+    return this.events.list(page.page ?? 1, page.pageSize ?? 20, page.includeWithdrawn === "true");
   }
 
   @Post()

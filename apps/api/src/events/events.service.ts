@@ -31,8 +31,8 @@ export class EventsService {
     @Inject(EventAccess) private readonly events: EventAccess,
   ) {}
 
-  async list(page: number, pageSize: number) {
-    const where = { deletedAt: null };
+  async list(page: number, pageSize: number, includeWithdrawn = false) {
+    const where = includeWithdrawn ? {} : { deletedAt: null };
     const [total, rows] = await this.prisma.$transaction([
       this.prisma.event.count({ where }),
       this.prisma.event.findMany({
@@ -266,6 +266,7 @@ export class EventsService {
       defaultTemplateId: event.defaultTemplateId,
       venueCount: event._count?.venues ?? 0,
       participantCount: event._count?.participants ?? 0,
+      withdrawn: event.deletedAt !== null,
       createdAt: event.createdAt.toISOString(),
       updatedAt: event.updatedAt.toISOString(),
     };

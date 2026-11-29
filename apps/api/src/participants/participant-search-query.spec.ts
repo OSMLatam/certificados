@@ -24,9 +24,11 @@ describe("participant search query", () => {
     assert.throws(() => parseParticipantSearchQuery({ q: "ana", pageSize: 51 }), BadRequestException);
     assert.deepEqual(parseParticipantSearchQuery({ q: "  ana  ", eventId: "", status: "" }), {
       q: "ana",
+      includeWithdrawn: false,
       page: 1,
       pageSize: 20,
     });
+    assert.equal(parseParticipantSearchQuery({ q: "ana", includeWithdrawn: "true" }).includeWithdrawn, true);
   });
 
   it("masks an email as the first two letters and the domain", () => {

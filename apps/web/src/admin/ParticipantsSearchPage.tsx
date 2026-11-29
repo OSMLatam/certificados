@@ -3,7 +3,7 @@ import { api } from "./api";
 import { AdminShell } from "./AdminShell";
 import { FormAlert } from "./FormAlert";
 
-type EventOption = { id: string; name: string };
+type EventOption = { id: string; name: string; withdrawn?: boolean };
 
 type CertificateHit = {
   roleCode: string;
@@ -18,7 +18,7 @@ type CertificateHit = {
 type PersonHit = {
   id: string;
   fullName: string;
-  event: { id: string; name: string; startDate: string };
+  event: { id: string; name: string; startDate: string; withdrawn?: boolean };
   venue: { id: string; name: string } | null;
   email: string | null;
   document: { countryCode: string; docTypeCode: string; docNumber: string } | null;
@@ -44,18 +44,25 @@ export function ParticipantsSearchPage() {
 
 function SearchBody() {
   const [events, setEvents] = useState<EventOption[]>([]);
-  const [criteria, setCriteria] = useState({ q: "", eventId: "", status: "" });
+  const [includeWithdrawn, setIncludeWithdrawn] = useState(false);
+  const [eventId, setEventId] = useState("");
+  const [criteria, setCriteria] = useState({ q: "", eventId: "", status: "", includeWithdrawn: false });
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<SearchPage | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
-    void api<{ items: EventOption[] }>("/api/v1/admin/events?pageSize=100").then(
-      (body) => setEvents(body.items),
+    const params = new URLSearchParams({ pageSize: "100" });
+    if (includeWithdrawn) params.set("includeWithdrawn", "true");
+    void api<{ items: EventOption[] }>(`/api/v1/admin/events?${params.toString()}`).then(
+      (body) => {
+        setEvents(body.items);
+        setEventId((current) => (body.items.some((event) => event.id === current) ? current : ""));
+      },
       () => setEvents([]),
     );
-  }, []);
+  }, [includeWithdrawn]);
 
   function run(nextPage: number, submitted = criteria) {
     const q = submitted.q.trim();
@@ -70,6 +77,7 @@ function SearchBody() {
     const params = new URLSearchParams({ q, page: String(nextPage), pageSize: "20" });
     if (submitted.eventId) params.set("eventId", submitted.eventId);
     if (submitted.status) params.set("status", submitted.status);
+    if (submitted.includeWithdrawn) params.set("includeWithdrawn", "true");
     setNotice("Buscando…");
     void api<SearchPage>(`/api/v1/admin/participants/search?${params.toString()}`).then(
       (body) => {
@@ -96,22 +104,32 @@ function SearchBody() {
           const form = event.currentTarget;
           run(1, {
             q: fieldValue(form, "q"),
-            eventId: fieldValue(form, "eventId"),
+            eventId,
             status: fieldValue(form, "status"),
+            includeWithdrawn,
           });
         }}
       >
         <label htmlFor="participant-query">Nombre, correo, documento, folio o enlace del certificado</label>
         <input id="participant-query" name="q" autoComplete="off" />
         <label htmlFor="participant-event">Evento</label>
-        <select id="participant-event" name="eventId" defaultValue="">
+        <select id="participant-event" name="eventId" value={eventId} onChange={(input) => setEventId(input.target.value)}>
           <option value="">Todos los eventos</option>
           {events.map((event) => (
             <option key={event.id} value={event.id}>
-              {event.name}
+              {event.withdrawn ? `${event.name} (retirado)` : event.name}
             </option>
           ))}
         </select>
+        <label htmlFor="participant-withdrawn">
+          <input
+            id="participant-withdrawn"
+            type="checkbox"
+            checked={includeWithdrawn}
+            onChange={(input) => setIncludeWithdrawn(input.target.checked)}
+          />{" "}
+          Incluir eventos retirados
+        </label>
         <label htmlFor="participant-status">Estado del certificado</label>
         <select id="participant-status" name="status" defaultValue="">
           <option value="">Cualquier estado</option>
@@ -147,15 +165,19 @@ function SearchBody() {
           <tbody>
             {rows.map((row) => (
               <tr key={`${row.person.id}-${row.certificate?.slug ?? "none"}`}>
-                <td>{row.person.fullName}</td>
-                <td>
-                  {row.person.event.name}
-                  <div>{row.person.event.startDate}</div>
-                  {row.person.venue ? <div>{row.person.venue.name}</div> : null}
-                </td>
+                {row.first ? (
+                  <td rowSpan={row.span}>{row.person.fullName}</td>
+                ) : null}
+                {row.first ? (
+                  <td rowSpan={row.span}>
+                    {row.person.event.withdrawn ? `${row.person.event.name} (retirado)` : row.person.event.name}
+                    <div>{row.person.event.startDate}</div>
+                    {row.person.venue ? <div>{row.person.venue.name}</div> : null}
+                  </td>
+                ) : null}
                 <td>{row.certificate ? roleText(row.certificate) : "—"}</td>
-                <td>{row.person.email ?? "—"}</td>
-                <td>{documentText(row.person.document)}</td>
+                {row.first ? <td rowSpan={row.span}>{row.person.email ?? "—"}</td> : null}
+                {row.first ? <td rowSpan={row.span}>{documentText(row.person.document)}</td> : null}
                 <td>{row.certificate ? (STATUS_LABEL[row.certificate.status] ?? row.certificate.status) : "—"}</td>
                 <td>
                   {row.certificate ? (
@@ -191,16 +213,13 @@ function fieldValue(form: HTMLFormElement, name: string): string {
   return field && "value" in field ? String(field.value) : "";
 }
 
-function rowsOf(items: PersonHit[]): Array<{ person: PersonHit; certificate: CertificateHit | null }> {
-  const rows: Array<{ person: PersonHit; certificate: CertificateHit | null }> = [];
+function rowsOf(items: PersonHit[]): Array<{ person: PersonHit; certificate: CertificateHit | null; first: boolean; span: number }> {
+  const rows: Array<{ person: PersonHit; certificate: CertificateHit | null; first: boolean; span: number }> = [];
   for (const person of items) {
-    if (person.certificates.length === 0) {
-      rows.push({ person, certificate: null });
-      continue;
-    }
-    for (const certificate of person.certificates) {
-      rows.push({ person, certificate });
-    }
+    const certificates = person.certificates.length > 0 ? person.certificates : [null];
+    certificates.forEach((certificate, index) => {
+      rows.push({ person, certificate, first: index === 0, span: certificates.length });
+    });
   }
   return rows;
 }

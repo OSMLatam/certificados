@@ -421,7 +421,7 @@ No hay fila por cada PATCH de título de evento ni por alta individual de partic
 | `event_soft_delete` | Soft-delete del evento | `event` | |
 | `participant_csv_import` | CSV participantes **aceptado** | `event` | `row_count`, `filename` (basename) |
 | `participant_update` | Se completa el correo o el documento que faltaba | `participant` | `fields` (`email` y/o `document`; sin el valor). No pide migración: `action` es VARCHAR(50). |
-| `participant_search` | `GET …/participants/search` | `admin_user` | `q`, `eventId`, `roleCode`, `status`, `resultCount`. No guarda las filas. `entity_id` es quien buscó. |
+| `participant_search` | `GET …/participants/search` | `admin_user` | `q`, `eventId`, `roleCode`, `status`, `includeWithdrawn`, `resultCount`. No guarda las filas. `entity_id` es quien buscó. |
 | `pregenerated_import` | Import sheet+ZIP **aceptado** | `event` | `row_count`, `filename` |
 | `certificate_retry_issue` | `POST …/retry-issue` | `certificate` | `previous_attempts` |
 | `template_export` | Exportación ZIP de una plantilla | `certificate_template` | `filename` |

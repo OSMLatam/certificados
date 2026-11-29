@@ -493,13 +493,13 @@ Preferencias “hacer público/privado mi perfil” = [evolución futura](./01-v
 
 1. `GET /api/v1/admin/participants/search`. Lo usan los mismos roles que ven los participantes de un evento (admin y editor).
 2. `q` tiene de 2 a 100 caracteres. Filtros opcionales: `eventId`, `roleCode` y estado del certificado. `page` y `pageSize` (máximo 50).
-3. Busca en todos los eventos, también los retirados. No incluye participantes con `erased_at`.
+3. Por defecto busca solo eventos no retirados (`events.deleted_at` nulo). Con `includeWithdrawn=true` incluye también los retirados. No incluye participantes con `erased_at`.
 4. Un resultado coincide si se cumple **cualquiera** de estas condiciones: todas las palabras de `q` aparecen en el nombre, en cualquier orden y sin importar mayúsculas ni tildes; `q` es parte del correo; el documento, ya sin puntos, espacios ni guiones, es igual o prefijo del número guardado; el slug es exacto, aunque `q` sea la URL de `/c/` o `/b/`; en AC3, `q` es un entero y coincide con `certificates.folio`.
-5. La respuesta trae, por persona: id, nombre, evento (id, nombre y fecha), sede, correo, documento (país, tipo y número) y certificados (rol, actividad, estado, slug, `badgeSlug` y, en AC3, folio).
+5. La respuesta trae, por persona: id, nombre, evento (id, nombre, fecha y `withdrawn`), sede, correo, documento (país, tipo y número) y certificados (rol, actividad, estado, slug, `badgeSlug` y, en AC3, folio). Una persona con varios certificados es un solo ítem.
 6. El admin ve correo y documento completos. El editor ve el correo como `an***@gmail.com` y el documento como en la página pública (`CC ******0010`).
-7. Cada búsqueda escribe `audit_log` `participant_search` con `q`, los filtros y el número de resultados. No guarda las filas encontradas.
+7. Cada búsqueda escribe `audit_log` `participant_search` con `q`, los filtros, `includeWithdrawn` y el número de resultados. No guarda las filas encontradas.
 8. Como máximo 60 búsquedas por minuto por usuario del panel.
-9. Pantalla `/admin/participants`, enlazada junto a Eventos. Campo con etiqueta, botón Buscar (también con Enter), filtros de evento y estado, tabla con encabezados y el conteo en `role="status"`.
+9. Pantalla `/admin/participants`, enlazada junto a Eventos. Campo con etiqueta, botón Buscar (también con Enter), filtros de evento y estado, casilla «Incluir eventos retirados» desmarcada, tabla con encabezados y el conteo en `role="status"`. El selector de evento lista solo los activos; con la casilla, también los retirados, marcados «(retirado)». Si el evento está retirado, la columna Evento dice «(retirado)». Con varios certificados, el nombre, el correo y el documento van solo en la primera fila.
 10. Sin resultados: «No se encontró a nadie con ese dato. Prueba con otra parte del nombre o con el documento.» Con menos de 2 caracteres: «Escribe al menos 2 letras.»
 11. Debajo del buscador se recuerda que el correo no se dice por chat ni por teléfono: se manda el enlace del certificado al contacto que ya tenemos, o se pide buscar con el documento.
 
