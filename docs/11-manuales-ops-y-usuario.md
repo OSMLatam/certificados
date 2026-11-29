@@ -2,7 +2,7 @@
 
 **Versión:** 1.0  
 **Fecha:** 2026-08-02  
-**Estado:** Esbozo de contenidos. Redacción completa = entregable de fase (ops en F3; editor desde F1 piloto).
+**Estado:** Manual del editor y ayuda `/help` **entregados**. Runbook ops: outline de esta página (SMTP, OAuth, Redis, backups, ARCO) usado en F3; un `docs/ops.md` aparte sigue siendo opcional.
 
 Los emails y datos de participantes suelen llegar desde **otra plataforma de registro**. Eso **no** exime a la instancia de tratar los datos que almacena y publica. v1.0: aviso `/privacy` + ARCO por ops/admin (HU-8.3, HU-8.4). Estos manuales no sustituyen el texto legal que debe redactar el operador (sobre todo AC3 / Ley 1581).
 

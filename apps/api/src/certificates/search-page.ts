@@ -1,10 +1,20 @@
 import { turnstileWidget } from "../osm/turnstile";
+import { countryOptionLabel, type IdentityCountry } from "./identity-catalog";
 import { publicDocument, type PublicChrome } from "./public-chrome";
 
-const searchScript = `
+function searchScript(catalogJson: string): string {
+  return `
+const identityCatalog = ${catalogJson};
 const form = document.getElementById("buscar");
 const estado = document.getElementById("estado");
 const lista = document.getElementById("resultados");
+const email = document.getElementById("email");
+const country = document.getElementById("country");
+const docTypeWrap = document.getElementById("doc-type-wrap");
+const docType = document.getElementById("doc-type");
+const docNumber = document.getElementById("doc-number");
+const volverCorreo = document.getElementById("volver-correo");
+const volverDocumento = document.getElementById("volver-documento");
 const campos = { email: "email", countryCode: "country", docTypeCode: "doc-type", docNumber: "doc-number" };
 const etiquetas = { pending: "Aún no generado", issued: "Válido", failed: "No generado", revoked: "Revocado" };
 
@@ -21,22 +31,126 @@ function limpiarCampos() {
   }
 }
 
+function campoError(field) {
+  const id = campos[field];
+  const input = id ? document.getElementById(id) : null;
+  if (input && !input.disabled) return input;
+  if (!email.disabled) return email;
+  if (!country.disabled) return country;
+  if (!docType.disabled) return docType;
+  return docNumber;
+}
+
 function mostrarError(message, field) {
   estado.textContent = message;
   estado.setAttribute("role", "alert");
   limpiarCampos();
-  const input = document.getElementById(campos[field] || "email");
+  const input = campoError(field);
   input.setAttribute("aria-invalid", "true");
   input.setAttribute("aria-describedby", "estado");
 }
 
+function tiposDePais(code) {
+  const entry = identityCatalog.find((item) => item.code === code);
+  return entry ? entry.types : [];
+}
+
+function rellenarTipos(code) {
+  const selected = docType.value;
+  docType.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "Elige un tipo";
+  docType.append(placeholder);
+  for (const type of tiposDePais(code)) {
+    const option = document.createElement("option");
+    option.value = type.code;
+    option.textContent = type.code + " — " + type.label;
+    docType.append(option);
+  }
+  if ([...docType.options].some((option) => option.value === selected)) {
+    docType.value = selected;
+  } else {
+    docType.value = "";
+  }
+}
+
+function limpiarDocumento() {
+  country.value = "";
+  docType.value = "";
+  docNumber.value = "";
+}
+
+function sincronizarFormulario() {
+  const usandoCorreo = Boolean(email.value.trim());
+  const usandoDocumento = Boolean(country.value || docType.value || docNumber.value.trim());
+  email.disabled = usandoDocumento;
+  country.disabled = usandoCorreo;
+
+  const paisElegido = Boolean(country.value) && !country.disabled;
+  if (paisElegido) {
+    docTypeWrap.hidden = false;
+    rellenarTipos(country.value);
+    docType.disabled = false;
+  } else {
+    docType.value = "";
+    docType.disabled = true;
+    docTypeWrap.hidden = true;
+  }
+
+  const tipoElegido = Boolean(docType.value) && !docType.disabled;
+  docNumber.disabled = !tipoElegido;
+  if (!tipoElegido) {
+    docNumber.value = "";
+  }
+
+  volverCorreo.hidden = !usandoDocumento;
+  volverDocumento.hidden = !usandoCorreo;
+}
+
+email.addEventListener("input", () => {
+  if (email.value.trim()) {
+    limpiarDocumento();
+  }
+  sincronizarFormulario();
+});
+country.addEventListener("change", () => {
+  if (country.value) {
+    email.value = "";
+  }
+  sincronizarFormulario();
+});
+docType.addEventListener("change", () => {
+  if (docType.value) {
+    email.value = "";
+  }
+  sincronizarFormulario();
+});
+docNumber.addEventListener("input", () => {
+  if (docNumber.value.trim()) {
+    email.value = "";
+  }
+  sincronizarFormulario();
+});
+volverCorreo.addEventListener("click", () => {
+  limpiarDocumento();
+  sincronizarFormulario();
+  email.focus();
+});
+volverDocumento.addEventListener("click", () => {
+  email.value = "";
+  sincronizarFormulario();
+  country.focus();
+});
+sincronizarFormulario();
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  const data = new FormData(form);
   const body = {};
-  for (const [key, value] of data.entries()) {
-    if (typeof value === "string" && value.trim()) body[key] = value.trim();
-  }
+  if (!email.disabled && email.value.trim()) body.email = email.value.trim();
+  if (!country.disabled && country.value) body.countryCode = country.value;
+  if (!docType.disabled && docType.value) body.docTypeCode = docType.value;
+  if (!docNumber.disabled && docNumber.value.trim()) body.docNumber = docNumber.value.trim();
   const token = document.querySelector("[name='cf-turnstile-response']");
   if (token && token.value) body.turnstileToken = token.value;
   limpiarCampos();
@@ -89,24 +203,49 @@ form.addEventListener("submit", (event) => {
   });
 });
 `;
+}
 
-export function searchPage(chrome: PublicChrome, siteKey = ""): string {
+function countryOptions(countries: IdentityCountry[]): string {
+  return countries
+    .map((country) => `<option value="${escapeAttr(country.code)}">${escapeHtml(countryOptionLabel(country))}</option>`)
+    .join("");
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function escapeAttr(value: string): string {
+  return escapeHtml(value);
+}
+
+export function searchPage(chrome: PublicChrome, siteKey = "", countries: IdentityCountry[] = []): string {
   const widget = turnstileWidget(siteKey);
+  const catalogJson = JSON.stringify(countries).replace(/</g, "\\u003c");
   const main = `<h1>Buscar certificados</h1>
-  <p>Escribe tu correo, o el país, el tipo y el número del documento.</p>
+  <p>Escribe tu correo, o elige el país, el tipo y el número del documento.</p>
   <form id="buscar">
     <div>
       <label for="email">Correo</label>
       <input id="email" name="email" type="email" autocomplete="email">
+      <button type="button" id="volver-correo" class="switch" hidden>Volver al correo</button>
     </div>
     <fieldset>
       <legend>Documento</legend>
       <label for="country">País</label>
-      <input id="country" name="countryCode" maxlength="2" autocomplete="country">
-      <label for="doc-type">Tipo</label>
-      <input id="doc-type" name="docTypeCode" maxlength="10">
+      <select id="country" name="countryCode" autocomplete="country">
+        <option value="">Elige un país</option>
+        ${countryOptions(countries)}
+      </select>
+      <div id="doc-type-wrap" hidden>
+        <label for="doc-type">Tipo de identificación</label>
+        <select id="doc-type" name="docTypeCode" disabled>
+          <option value="">Elige un tipo</option>
+        </select>
+      </div>
       <label for="doc-number">Número</label>
-      <input id="doc-number" name="docNumber" maxlength="100">
+      <input id="doc-number" name="docNumber" maxlength="100" disabled autocomplete="off">
+      <button type="button" id="volver-documento" class="switch" hidden>Volver al documento</button>
     </fieldset>
     ${widget.markup}
     <button type="submit">Buscar</button>
@@ -114,5 +253,11 @@ export function searchPage(chrome: PublicChrome, siteKey = ""): string {
   <p><a href="/help">¿No encuentras tu certificado? Mira la ayuda</a></p>
   <p id="estado" class="status"></p>
   <ul id="resultados"></ul>`;
-  return publicDocument({ title: `${chrome.siteName}: buscar certificados`, chrome, main, script: searchScript, head: widget.script });
+  return publicDocument({
+    title: `${chrome.siteName}: buscar certificados`,
+    chrome,
+    main,
+    script: searchScript(catalogJson),
+    head: widget.script,
+  });
 }

@@ -26,8 +26,14 @@ RUN pnpm --filter @certificados/shared build \
 
 FROM node:20-bookworm-slim
 
+# pg_dump has to be at least the server major (16). Bookworm's client is 15.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends chromium ca-certificates fonts-liberation \
+  && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+  && install -d /usr/share/postgresql-common/pgdg \
+  && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+  && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+  && apt-get update \
+  && apt-get install -y --no-install-recommends chromium fonts-liberation postgresql-client-16 \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

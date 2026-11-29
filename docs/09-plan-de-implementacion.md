@@ -1,8 +1,9 @@
 # Plan de implementación — 3 fases
 
 **Versión:** 1.0  
-**Fecha:** 2026-06-06  
-**Propósito:** Guía para construir el sistema en **tres entregas secuenciales** (humano o IA). Cada fase produce software desplegable y testeable.
+**Fecha:** 2026-06-06 (estado de implementación actualizado noviembre 2026)  
+**Propósito:** Guía con la que se construyó el sistema en **tres entregas secuenciales**. Cada fase produce software desplegable y testeable.  
+**Estado:** fases **1, 2 y 3 implementadas** en [certificados.osm.lat](https://certificados.osm.lat). Los prompts de las secciones 2.5 / 3.4 / 4.4 son **histórico** (sirvieron para arrancar cada fase; no hace falta volver a ejecutarlos).
 
 Referencias: [01 — Visión](./01-vision-y-alcance.md), [02 — Historias de usuario](./02-historias-de-usuario.md).
 
@@ -127,6 +128,8 @@ Contratos detallados se generan en Fase 1 (OpenAPI en `apps/api/openapi.yaml`).
 
 ## 2. Fase 1 — Núcleo de certificados (osm.lat)
 
+**Estado:** **Hecha** (osm.lat).
+
 **Objetivo:** Emitir y consultar certificados de evento en una instancia. Desplegable en producción para un evento piloto.
 
 **Duración orientativa:** 2–4 semanas (IA + revisión humana).
@@ -203,13 +206,17 @@ Contratos detallados se generan en Fase 1 (OpenAPI en `apps/api/openapi.yaml`).
 12. `/` y `/c/` recorribles con teclado; axe sin violaciones serious/critical (HU-1.6).
 ```
 
-### 2.5. Prompt sugerido para IA (Fase 1)
+### 2.5. Prompt sugerido para IA (Fase 1) — histórico
 
+> *(Conservado como referencia; la fase ya está entregada.)*
+>
 > Implementa Fase 1 según `docs/09-plan-de-implementacion.md` sección 2, `docs/10-diseno-codigo-y-anexos.md` (incluir **§10 seguridad/abuso/carga**, Puppeteer no-root, zip-slip/bomb, `TRUST_PROXY`, magic bytes, **§8.1** migrate/alertas ops sin Prometheus) y `docs/03-modelo-de-datos.md`. Stack: NestJS + Prisma + React + Puppeteer + Konva. Una instancia osm.lat. Rate limit en búsqueda y permalinks; PDF issued solo desde storage; `robots.txt`. Persiste `audit_log` (catálogo F1, HU-7.5) en la misma transacción que el efecto; `GET /api/v1/admin/audit-log` solo admin. HU-1.6: WCAG 2.2 AA en `/`, `/c/`, `/privacy`, `/about` y formularios admin (tests axe); el lienzo Konva es excepción. No implementes Open Badges ni capas `legal.*`. Incluye tests (§11), health checks (doc 10 §8), openapi (doc 10 §13), anexos ENV/seeds.
 
 ---
 
 ## 3. Fase 2 — Open Badges + AC3
+
+**Estado:** **Hecha** en código (osm.lat con badges de evento + revocación). Despliegue `INSTANCE=ac3` pendiente del servidor institucional.
 
 **Objetivo:** Badge automático por certificado, instancia institucional AC3, revocación.
 
@@ -261,13 +268,17 @@ Contratos detallados se generan en Fase 1 (OpenAPI en `apps/api/openapi.yaml`).
 5. og:tags presentes en /c/ y /b/.
 ```
 
-### 3.4. Prompt sugerido para IA (Fase 2)
+### 3.4. Prompt sugerido para IA (Fase 2) — histórico
 
+> *(Conservado como referencia; la fase ya está entregada en código.)*
+>
 > Sobre el código de Fase 1, implementa Fase 2 según `docs/09-plan-de-implementacion.md` sección 3, `docs/06-open-badges.md` y `docs/08-datos-legales-ac3-plantilla.md`. Emisión Open Badges = **2.0 hosted**. Añade `legal_snapshot` al `issued` en AC3 (ambos modos; pregenerado sin reescribir el archivo). No implementes osm_activity ni jobs OSM. Incluye tests unitarios e integración (§11).
 
 ---
 
 ## 4. Fase 3 — Badges OSM + operación completa
+
+**Estado:** **Hecha** (osm.lat).
 
 **Objetivo:** Completar v1.0 osm.lat (badges de actividad OSM) y pulido operativo.
 
@@ -314,8 +325,10 @@ Todas las HU **Should** restantes quedan cubiertas en Fases 2–3. Lo listado en
 7. `POST …/send-link` encola el permalink; un segundo POST antes de 15 min → 429; no hay endpoint de rebotes.
 ```
 
-### 4.4. Prompt sugerido para IA (Fase 3)
+### 4.4. Prompt sugerido para IA (Fase 3) — histórico
 
+> *(Conservado como referencia; la fase ya está entregada.)*
+>
 > Sobre Fase 2, implementa Fase 3 según `docs/09-plan-de-implementacion.md` sección 4 y épica 10 en `docs/02-historias-de-usuario.md`. Incluye HU-10.5 (**Must**): OAuth público, `mapper_sessions`, `osm_email_link_codes`, `/me`, SMTP. Jobs BullMQ solo sobre perfiles vinculados; fuentes por métrica ([06 §5.1](./06-open-badges.md)). CSV awardees por `osm_username`. Emisión OB = **2.0 hosted**. No implementar evolución futura (`docs/01-vision-y-alcance.md` §11). Incluye tests unitarios e integración con mocks OSM (§11).
 
 ---
@@ -411,25 +424,28 @@ La especificación funcional (v1.0) describe el producto **completo**. Esta matr
 
 ---
 
-## 10. Checklist — ¿listo para IA?
+## 10. Checklist — implementación
 
 | # | Criterio | Estado |
 |---|----------|--------|
 | 1 | Stack definido (NestJS, Prisma, React, Puppeteer, Konva, MinIO) | ✓ |
-| 2 | Hosting producción definido (servidores osm.lat + AC3) | ✓ |
+| 2 | Hosting producción definido (servidores osm.lat + AC3) | ✓ osm.lat en prod; AC3 pendiente de su servidor |
 | 3 | Modelo de datos coherente (`instance_legal`; UNIQUE email; FK badge unidireccional) | ✓ |
 | 4 | Estados certificado/badge documentados (`failed` dead-letter; `/b/` pending no emite) | ✓ |
 | 5 | Tres fases con entregables y criterios de aceptación | ✓ |
 | 6 | Matriz HU → fase sin huecos | ✓ |
 | 7 | API por fase en flujos (§15) | ✓ |
-| 8 | Prompts sugeridos por fase | ✓ |
+| 8 | Prompts sugeridos por fase | Histórico (fases ya entregadas) |
 | 9 | Reglas negocio cerradas (emisión, legal, búsqueda) | ✓ |
 | 10 | OpenAPI se genera en código (Fase 1) | Hecho: `apps/api/openapi.yaml` |
 | 11 | Estrategia de pruebas definida (§11) | ✓ |
 | 12 | Diseño de código y anexos ([10](./10-diseno-codigo-y-anexos.md)) | ✓ |
 | 13 | Revisión por pares incorporada a la spec | ✓ |
+| 14 | Fase 1 — certificados core | **Hecha** (osm.lat) |
+| 15 | Fase 2 — Open Badges + perfil AC3 | **Hecha** (código; despliegue AC3 aparte) |
+| 16 | Fase 3 — badges OSM, `/me`, SMTP, Turnstile | **Hecha** (osm.lat) |
 
-**Veredicto:** la documentación está **lista para iniciar Fase 1** con una IA. Cada fase tiene alcance acotado, documentos de entrada, criterios verificables, tests obligatorios y **blueprint de código**.
+**Veredicto:** el plan por fases está **cerrado en osm.lat**. Queda operativo el despliegue AC3 cuando exista su servidor/DNS, y la evolución post-v1.0 de [01 §11](./01-vision-y-alcance.md#11-evolución-futura-post-v10).
 
 ---
 

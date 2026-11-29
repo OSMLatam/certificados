@@ -41,12 +41,16 @@ function withoutTurnstile(body: unknown): unknown {
 
 @Controller()
 export class SearchPageController {
-  constructor(@Inject(ENV) private readonly env: AppEnv) {}
+  constructor(
+    @Inject(ENV) private readonly env: AppEnv,
+    @Inject(SearchService) private readonly search: SearchService,
+  ) {}
 
   @Get()
   @Header("Content-Type", "text/html; charset=utf-8")
   @Header("X-Robots-Tag", "noai, noimageai")
-  home(): string {
-    return searchPage(chromeFromEnv(this.env), this.env.TURNSTILE_SITE_KEY);
+  async home(): Promise<string> {
+    const countries = await this.search.identityCatalog();
+    return searchPage(chromeFromEnv(this.env), this.env.TURNSTILE_SITE_KEY, countries);
   }
 }

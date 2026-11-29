@@ -2,7 +2,7 @@
 
 **Versión:** 1.0  
 **Fecha:** 2026-06-06  
-**Estado:** Especificación v1.0 — revisión por pares incorporada; lista para Fase 1.
+**Estado:** Especificación de producto **v1.0**. Fases 1–3 **implementadas** en osm.lat (noviembre 2026); instancia AC3 pendiente de su despliegue.
 
 ---
 

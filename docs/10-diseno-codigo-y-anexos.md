@@ -755,7 +755,7 @@ Otras métricas: ver tabla de fuentes en §5.1 (CSV, Should, o evolución). **No
 
 | Documento | Relación |
 |-----------|----------|
-| [09-plan-de-implementacion.md](./09-plan-de-implementacion.md) | Fases, prompts, tests |
+| [09-plan-de-implementacion.md](./09-plan-de-implementacion.md) | Fases (cerradas en osm.lat), tests |
 | [03-modelo-de-datos.md](./03-modelo-de-datos.md) | Esquema BD |
 | [04-flujos-funcionales.md](./04-flujos-funcionales.md) | Flujos y T1–T16 |
 | [07-estados-y-ciclo-de-vida.md](./07-estados-y-ciclo-de-vida.md) | Máquina de estados |

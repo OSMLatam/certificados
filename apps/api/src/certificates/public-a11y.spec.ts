@@ -6,6 +6,7 @@ import { aboutMain, publicDocument, type PublicChrome } from "./public-chrome";
 import { helpPage } from "./help-page";
 import { permalinkPage } from "./permalink-page";
 import { privacyPage } from "./privacy-page";
+import type { IdentityCountry } from "./identity-catalog";
 import { searchPage } from "./search-page";
 
 const require = createRequire(__filename);
@@ -19,6 +20,18 @@ const chrome: PublicChrome = {
   softwareRepoUrl: "https://github.com/OSMLatam/certificados",
   creditText: "",
 };
+
+const countries: IdentityCountry[] = [
+  {
+    code: "CO",
+    name: "Colombia",
+    types: [
+      { code: "CC", label: "Cédula de ciudadanía" },
+      { code: "CE", label: "Cédula de extranjería" },
+      { code: "TI", label: "Tarjeta de identidad" },
+    ],
+  },
+];
 
 const issued = {
   status: "issued",
@@ -44,12 +57,14 @@ describe("public accessibility", () => {
     });
     try {
       const pages = {
-        search: searchPage(chrome),
+        search: searchPage(chrome, "", countries),
         privacy: privacyPage("<h1>Aviso de tratamiento de datos</h1><ul><li><strong>Responsable:</strong> Certificados OSM Latam</li></ul>", chrome),
         about: publicDocument({ title: "Acerca de", chrome, main: aboutMain(chrome) }),
         help: helpPage(chrome, "https://certificados.osm.lat"),
       };
       assert.match(pages.search, /¿No encuentras tu certificado\? Mira la ayuda/);
+      assert.match(pages.search, /CO - Colombia/);
+      assert.match(pages.search, /<select id="country"/);
       assert.match(pages.search, /Aún no generado/);
       assert.match(pages.search, /se genera al abrir el enlace/);
       assert.match(pages.help, /href="\/help">Ayuda/);
@@ -73,6 +88,24 @@ describe("public accessibility", () => {
       await page.waitForFunction(() => document.getElementById("estado")?.textContent === "Escribe un correo o un documento.");
       const linked = await page.$eval("#email", (input) => input.getAttribute("aria-describedby") === "estado" && input.getAttribute("aria-invalid") === "true");
       assert.equal(linked, true);
+
+      await page.select("#country", "CO");
+      const typeVisible = await page.$eval("#doc-type-wrap", (wrap) => !wrap.hasAttribute("hidden"));
+      assert.equal(typeVisible, true);
+      const typeOptions = await page.$$eval("#doc-type option", (options) => options.map((option) => (option as HTMLOptionElement).value).filter(Boolean));
+      assert.deepEqual(typeOptions, ["CC", "CE", "TI"]);
+      assert.equal(await page.$eval("#email", (input) => (input as HTMLInputElement).disabled), true);
+      assert.equal(await page.$eval("#doc-number", (input) => (input as HTMLInputElement).disabled), true);
+      await page.select("#doc-type", "CC");
+      assert.equal(await page.$eval("#doc-number", (input) => (input as HTMLInputElement).disabled), false);
+      await page.type("#doc-number", "123");
+      assert.equal(await page.$eval("#email", (input) => (input as HTMLInputElement).disabled), true);
+      assert.equal(await page.$eval("#volver-correo", (button) => (button as HTMLButtonElement).hidden), false);
+      await page.click("#volver-correo");
+      assert.equal(await page.$eval("#email", (input) => (input as HTMLInputElement).disabled), false);
+      assert.equal(await page.$eval("#country", (input) => (input as HTMLSelectElement).value), "");
+      assert.equal(await page.$eval("#volver-correo", (button) => (button as HTMLButtonElement).hidden), true);
+
       const afterError = await axeViolations(page);
       assert.deepEqual(afterError, []);
       await page.close();

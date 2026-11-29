@@ -27,10 +27,12 @@ ${head}
   form { display: grid; gap: 0.75rem; margin: 1.5rem 0; }
   fieldset { border: 1px solid #5c6b5c; margin: 0; padding: 0.75rem; }
   label { display: block; font-weight: 700; }
-  input { font: inherit; width: 100%; max-width: 22rem; padding: 0.4rem; box-sizing: border-box; }
+  input, select { font: inherit; width: 100%; max-width: 22rem; padding: 0.4rem; box-sizing: border-box; }
+  input:disabled, select:disabled { background: #e4e8e4; color: #6a736a; cursor: not-allowed; }
   button { font: inherit; background: #0b3d0b; color: #fff; border: 0; border-radius: 4px; padding: 0.5rem 0.9rem; cursor: pointer; }
+  button.switch { display: inline-block; width: auto; margin-top: 0.35rem; padding: 0; background: transparent; color: #0b3d0b; text-decoration: underline; border-radius: 0; }
   a { color: #0b3d0b; }
-  a:focus, button:focus, input:focus { outline: 3px solid #0b3d0b; outline-offset: 2px; }
+  a:focus, button:focus, input:focus, select:focus { outline: 3px solid #0b3d0b; outline-offset: 2px; }
   .skip { position: absolute; left: -999px; top: 0; background: #fff; color: #1a1a1a; padding: 0.4rem 0.6rem; }
   .skip:focus { left: 1rem; top: 1rem; }
   nav a { margin-right: 1rem; }

@@ -5,6 +5,7 @@ import { ENV } from "../config/env.token";
 import { formatDateOnly, validationFailed } from "../common/http";
 import { normalizeDocument } from "../participants/document-rules";
 import { PrismaService } from "../prisma/prisma.service";
+import { buildIdentityCatalog, type IdentityCountry } from "./identity-catalog";
 import type { SearchQuery } from "./search-query";
 
 const EMPTY_MESSAGE = "No encontramos credenciales con esos datos.";
@@ -35,6 +36,13 @@ export class SearchService {
     @Inject(ENV) private readonly env: AppEnv,
     @Inject(PrismaService) private readonly prisma: PrismaService,
   ) {}
+
+  async identityCatalog(): Promise<IdentityCountry[]> {
+    const rows = await this.prisma.countryIdentityConfig.findMany({
+      select: { countryCode: true, docTypeCode: true, docTypeLabel: true, displayOrder: true },
+    });
+    return buildIdentityCatalog(rows);
+  }
 
   async search(query: SearchQuery): Promise<{ message: string | null; items: SearchItem[] }> {
     const where =
