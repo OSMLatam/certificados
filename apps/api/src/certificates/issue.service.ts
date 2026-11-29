@@ -18,7 +18,7 @@ import { renderCertificateHtml, type CertificateValues } from "../pdf/certificat
 import { inspectImage } from "../templates/image-file";
 import { issueErrorCode, nextIssueState } from "../pdf/issue-state";
 import { isPreviewBot } from "../pdf/preview-bot";
-import { markEventRoleBadgeIssued, revokeEventRoleBadge } from "../badges/badge-sync";
+import { ensureEventRoleBadge, markEventRoleBadgeIssued, revokeEventRoleBadge } from "../badges/badge-sync";
 import { captureLegalSnapshot, reserveAc3Folio } from "../legal/legal-issue";
 import { issueDateLabel, legalTextValues, type LegalSnapshot } from "../legal/legal-snapshot";
 import { maskDocument } from "./mask-document";
@@ -215,6 +215,7 @@ export class IssueService {
             if (!current.storedFileId) {
               throw new Error("PREGENERATED_FILE_MISSING");
             }
+            await ensureEventRoleBadge(tx, id);
             const issued = await tx.certificate.update({
               where: { id },
               data: {
@@ -236,6 +237,7 @@ export class IssueService {
           const checksum = createHash("sha256").update(pdf).digest("hex");
           const storageKey = `certs/${current.id}/${checksum}.pdf`;
           await this.storage.put(storageKey, pdf, "application/pdf");
+          await ensureEventRoleBadge(tx, id);
           try {
             const file = await tx.storedFile.create({
               data: {
