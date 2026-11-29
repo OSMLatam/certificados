@@ -447,7 +447,7 @@ Lote CSV/ZIP rechazado (0 escrituras de negocio) **no** genera fila. Bootstrap d
 |----------|--------|---------------|------------|
 | `badge_awardees_import` | CSV awardees **aceptado** | `badge_class` | `row_count`, `filename` |
 | `osm_job_run` | Job OSM termina (éxito o fallo) | `badge_class` | `source=job`, `ok`, conteos |
-| `certificate_link_email` | `POST …/send-link` aceptado | `certificate` | |
+| `certificate_send_link` | `POST …/send-link` aceptado | `certificate` | `from`, `replyTo` |
 
 ### 5.3. `permalink_access_log`
 
