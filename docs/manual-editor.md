@@ -99,6 +99,15 @@ Si los ponentes llevan otro diseño, elige el rol en **Nueva plantilla para el r
 - **Importar plantilla** sube ese ZIP (o solo el diseño en `.json`) a otro evento. Antes de guardar muestra una vista previa: **Confirmar** o **Cancelar**.
 - **Copiar de otro evento** hace lo mismo sin descargar nada: eliges la plantilla de otro evento de la lista.
 
+### 4.5. La imagen de la insignia
+En la ficha del evento, el bloque **Imagen de la insignia** es el dibujo que acompaña la insignia de todos los roles de ese evento. La vista previa es un círculo de 128 px, tal como se verá.
+
+- **Subir** acepta un PNG cuadrado (de 256 a 2048 px de lado) o un SVG simple. El archivo no puede pasar de 1 MB. Si el SVG trae scripts o enlaces a otros sitios, la plataforma lo rechaza: expórtalo como SVG simple o súbelo en PNG.
+- **Quitar** vuelve a la imagen de la instancia.
+- Si el evento no tiene imagen, verás «Se usa la imagen de la instancia». Esa imagen la cambia un administrador en **Insignias**. Si tampoco hay, se usa el logo del sitio o el dibujo verde predeterminado.
+
+Puede cambiarla quien edita plantillas.
+
 ## 5. Cargar a los participantes
 
 ### 5.1. Qué datos hacen falta
@@ -224,7 +233,8 @@ Si se retiró un evento por error, solo quien administra el servidor puede recup
 
 ## 12. Para administradores
 - **Usuarios:** lista quién ha entrado y su rol. Desde allí se da o se quita el rol de editor o de administrador. Siempre debe quedar al menos un administrador.
-- **Auditoría:** registro de quién hizo qué (cambios de roles, importaciones, revocaciones, etc.), con la hora de Bogotá y filtros. Solo la ven los administradores.
+- **Auditoría:** registro de quién hizo qué (cambios de roles, importaciones, revocaciones, el cambio de imagen de una insignia, etc.), con la hora de Bogotá y filtros. Solo la ven los administradores.
+- **Insignias:** la imagen de toda la instancia. **Subir imagen** la cambia. **Quitar imagen (volver a la predeterminada)** vuelve al logo del sitio o al dibujo verde. Un evento puede taparla con la suya (sección 4.5).
 
 ## 13. Problemas frecuentes
 

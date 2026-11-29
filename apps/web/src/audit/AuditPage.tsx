@@ -13,6 +13,8 @@ const ACTIONS: { value: string; label: string }[] = [
   { value: "event_soft_delete", label: "Evento retirado" },
   { value: "certificate_retry_issue", label: "Reintento de generación" },
   { value: "certificate_revoke", label: "Revocación de certificado" },
+  { value: "badge_image_set", label: "Imagen de insignia" },
+  { value: "badge_image_clear", label: "Imagen de insignia quitada" },
   { value: "template_export", label: "Exportación de plantilla" },
   { value: "template_import", label: "Importación de plantilla" },
   { value: "user_role_change", label: "Cambio de rol de panel" },

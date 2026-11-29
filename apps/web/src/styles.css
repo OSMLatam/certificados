@@ -199,6 +199,19 @@ a:focus {
   padding: 0.35rem;
 }
 
+.badge-preview {
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #ffffff;
+  border: 1px solid #d5e0d5;
+}
+
+.badge-image label {
+  font-weight: 700;
+}
+
 .button-link {
   display: inline-block;
   background: #0b3d0b;

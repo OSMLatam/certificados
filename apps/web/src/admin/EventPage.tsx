@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { AdminShell } from "./AdminShell";
 import { FormAlert, FormSuccess } from "./FormAlert";
+import { BadgeImageForm } from "./BadgeImageForm";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RevokeDialog } from "./RevokeDialog";
 import { ApiError, invalidFormMessage } from "./form-feedback";
@@ -148,6 +149,14 @@ function EventBody({ eventId, canErase }: { eventId: string; canErase: boolean }
           {event.status === "draft" && !event.pregeneratedOnly && !event.defaultTemplateId ? (
             <p>Para activarlo hace falta una plantilla predeterminada.</p>
           ) : null}
+          <h2>Imagen de la insignia</h2>
+          <BadgeImageForm
+            endpoint={`/api/v1/admin/events/${eventId}/badge-image`}
+            inputId="event-badge-file"
+            uploadLabel="Subir"
+            clearLabel="Quitar"
+            emptyNote="Se usa la imagen de la instancia"
+          />
         </>
       ) : null}
       <h2>Participantes</h2>
