@@ -20,6 +20,19 @@ const envSchema = z.object({
   OSM_OAUTH_CLIENT_ID: z.string().min(1),
   OSM_OAUTH_CLIENT_SECRET: z.string().min(1),
   OSM_OAUTH_REDIRECT_URI: z.string().url(),
+  OSM_OAUTH_PUBLIC_REDIRECT_URI: z
+    .string()
+    .default("")
+    .refine((value) => value === "" || /^https?:\/\//.test(value), "Invalid URL"),
+  MAPPER_SESSION_COOKIE_NAME: z.string().min(1).default("cert_mapper_session"),
+  OSM_API_BASE_URL: z.string().url().default("https://api.openstreetmap.org/api/0.6"),
+  OSM_API_USER_AGENT: z.string().min(1).default("CertificadosOSMLatam/1.0 (contact@osm.lat)"),
+  OSM_JOB_CRON: z.string().min(1).default("0 3 * * *"),
+  REDIS_URL: z.string().default(""),
+  TURNSTILE_SITE_KEY: z.string().default(""),
+  TURNSTILE_SECRET_KEY: z.string().default(""),
+  MAIL_FROM_DEFAULT: z.string().default(""),
+  MAIL_ALLOWED_DOMAINS: z.string().default(""),
   SEED_ADMIN_OSM_USERNAMES: z.string().default(""),
   SEED_ADMIN_OSM_IDS: z.string().default(""),
   SOFTWARE_NAME: z.string().min(1),

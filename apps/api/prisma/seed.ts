@@ -80,6 +80,13 @@ async function seedCountryIdentity(): Promise<void> {
 async function main(): Promise<void> {
   await seedRoles();
   await seedCountryIdentity();
+  if (process.env.INSTANCE === "osm_lat") {
+    const { seedOsmActivityClasses } = await import("../src/osm/osm-catalog");
+    const created = await seedOsmActivityClasses(prisma);
+    if (created > 0) {
+      console.log(`osm activity classes created: ${created}`);
+    }
+  }
 }
 
 main()
