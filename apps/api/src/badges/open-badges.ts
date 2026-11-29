@@ -67,7 +67,7 @@ export function badgeClassDocument(input: {
   };
 }
 
-export function issuerDocument(input: { baseUrl: string; name: string; email: string; description: string }): BadgeJson {
+export function issuerDocument(input: { baseUrl: string; name: string; email: string; description: string; image: string }): BadgeJson {
   const base = input.baseUrl.replace(/\/$/, "");
   return {
     "@context": "https://w3id.org/openbadges/v2",
@@ -77,6 +77,7 @@ export function issuerDocument(input: { baseUrl: string; name: string; email: st
     url: base,
     email: input.email,
     description: input.description,
+    image: input.image,
     revocationList: `${base}/badges/revocations.json`,
   };
 }

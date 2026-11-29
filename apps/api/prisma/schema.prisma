@@ -125,10 +125,12 @@ model Event {
   status             EventStatus @default(draft)
   pregeneratedOnly   Boolean     @default(false) @map("pregenerated_only")
   defaultTemplateId  String?     @map("default_template_id") @db.Uuid
-  createdById        String      @map("created_by") @db.Uuid
-  deletedAt          DateTime?   @map("deleted_at") @db.Timestamptz(6)
-  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById          String    @map("created_by") @db.Uuid
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(6)
+  /// Shared image for every event_role class of this event. A class image still wins.
+  badgeImageStorageKey String?   @map("badge_image_storage_key") @db.VarChar(500)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   createdBy       AdminUser             @relation("EventCreatedBy", fields: [createdById], references: [id])
   defaultTemplate CertificateTemplate?  @relation("EventDefaultTemplate", fields: [defaultTemplateId], references: [id])

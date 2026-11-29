@@ -40,6 +40,16 @@ fetch("/api/v1/public/badges/" + encodeURIComponent(slug))
     }
     const data = await response.json();
     estado.textContent = "Estado: " + (etiquetas[data.status] || data.status);
+    if (data.imageUrl) {
+      const picture = document.createElement("img");
+      picture.src = data.imageUrl;
+      picture.alt = data.className || "Insignia";
+      picture.width = 128;
+      picture.height = 128;
+      picture.style.borderRadius = "50%";
+      picture.style.objectFit = "cover";
+      root.insertBefore(picture, estado.nextSibling);
+    }
     if (data.status === "revoked") {
       if (data.revokedAt) {
         const when = new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Bogota" }).format(new Date(data.revokedAt));

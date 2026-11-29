@@ -119,6 +119,7 @@ entrada "  AB-12  "    + raw     → "AB-12"
 | default_template_id | UUID FK | NULL al crear; se setea al guardar la primera plantilla (o al marcar default) |
 | created_by | UUID FK | `admin_users.id` del creador (soft-delete) |
 | deleted_at | TIMESTAMPTZ | NULL = visible; soft-delete |
+| badge_image_storage_key | VARCHAR(500) | NULL. Imagen compartida por las clases `event_role` del evento. La de la clase gana. |
 | created_at | TIMESTAMPTZ | |
 | updated_at | TIMESTAMPTZ | |
 
@@ -435,6 +436,8 @@ Lote CSV/ZIP rechazado (0 escrituras de negocio) **no** genera fila. Bootstrap d
 | `action` | Cuándo | `entity_type` | `metadata` (mínimo) |
 |----------|--------|---------------|---------------------|
 | `badge_revoke` | `POST …/badges/{id}/revoke` | `badge_assertion` | `revoke_reason` |
+| `badge_image_set` | Se sube la imagen de la instancia, del evento o de una clase | `badge_issuer`, `event` o `badge_class` | `scope` (`instancia`, `evento` o `clase`), `storageKey` |
+| `badge_image_clear` | Se quita esa imagen y vuelve el nivel anterior | el mismo `entity_type` | `scope` |
 | `participant_erase` | `POST …/participants/{id}/erase` | `participant` | `certificate_ids` (UUIDs) |
 | `instance_legal_patch` | PATCH `/admin/instance/legal` | `instance_legal` | keys cambiadas (no bytes de firma) |
 
@@ -494,7 +497,7 @@ Un registro por instancia (o derivado de config ENV).
 | name | VARCHAR(255) | Nombre público del emisor |
 | url | VARCHAR(255) | URL instancia |
 | description | TEXT | |
-| image_storage_key | VARCHAR(500) | Logo issuer |
+| image_storage_key | VARCHAR(500) | Imagen de la instancia. Si es NULL, se usa `SITE_LOGO_URL` y, si tampoco hay, `/badges/default.svg` |
 | public_key | TEXT | NULL en v1.0. Reservada para **Open Badges 3.0** `proof` ([06 §1.1](./06-open-badges.md#11-camino-a-open-badges-30)). No usar para otro esquema. |
 | created_at | TIMESTAMPTZ | |
 
@@ -510,7 +513,7 @@ Un registro por instancia (o derivado de config ENV).
 | criteria_narrative | TEXT | Texto humano del criterio |
 | criteria_rule | JSONB | NULL; regla evaluable por jobs OSM |
 | external_source | ENUM | `manual_import`, `osm_api`, `certificate_sync`, `custom` |
-| image_storage_key | VARCHAR(500) | Imagen del badge |
+| image_storage_key | VARCHAR(500) | Imagen de esta clase. Si es NULL, se usa la del evento, luego la de la instancia |
 | event_id | UUID FK | NULL; obligatorio si `event_role` |
 | role_code | VARCHAR(50) | NULL; obligatorio si `event_role` |
 | is_active | BOOLEAN | |

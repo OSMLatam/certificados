@@ -49,7 +49,13 @@ describe("open badges json", () => {
   });
 
   it("points the issuer revocation list at revocations.json", () => {
-    const issuer = issuerDocument({ baseUrl: base, name: "Certificados OSM Latam", email: "org@osm.lat", description: "Emisor" });
+    const issuer = issuerDocument({
+      baseUrl: base,
+      name: "Certificados OSM Latam",
+      email: "org@osm.lat",
+      description: "Emisor",
+      image: `${base}/badges/default.svg`,
+    });
     assert.equal(issuer.revocationList, `${base}/badges/revocations.json`);
     assert.equal(issuer.id, `${base}/badges/issuer.json`);
     const list = revocationsDocument({

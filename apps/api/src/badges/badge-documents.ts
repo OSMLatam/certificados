@@ -1,16 +1,20 @@
 import { Prisma } from "@prisma/client";
 import type { PrismaService } from "../prisma/prisma.service";
+import { resolveBadgeImage } from "./badge-image";
 import { assertionDocument, badgeClassDocument, issuerDocument, revocationsDocument, type BadgeJson } from "./open-badges";
 
 type BadgeDb = PrismaService | Prisma.TransactionClient;
 
-export async function issuerJson(db: BadgeDb, baseUrl: string, name: string, email: string): Promise<BadgeJson> {
+export async function issuerJson(db: BadgeDb, baseUrl: string, name: string, email: string, siteLogoUrl = ""): Promise<BadgeJson> {
   await ensureIssuer(db, name, baseUrl, email);
+  const issuer = await db.badgeIssuer.findFirst({ select: { imageStorageKey: true } });
+  const image = resolveBadgeImage({ baseUrl, siteLogoUrl, issuerKey: issuer?.imageStorageKey ?? null });
   return issuerDocument({
     baseUrl,
     name,
     email,
     description: `Insignias de ${name}.`,
+    image: image.url,
   });
 }
 
@@ -26,18 +30,29 @@ export async function revocationsJson(db: BadgeDb, baseUrl: string): Promise<Bad
   });
 }
 
-export async function classJson(db: BadgeDb, baseUrl: string, classId: string, image: string): Promise<BadgeJson | null> {
-  const badgeClass = await db.badgeClass.findUnique({ where: { id: classId } });
+export async function classJson(db: BadgeDb, baseUrl: string, classId: string, siteLogoUrl = ""): Promise<BadgeJson | null> {
+  const badgeClass = await db.badgeClass.findUnique({
+    where: { id: classId },
+    include: { event: { select: { badgeImageStorageKey: true } } },
+  });
   if (!badgeClass) {
     return null;
   }
+  const issuer = await db.badgeIssuer.findFirst({ select: { imageStorageKey: true } });
+  const image = resolveBadgeImage({
+    baseUrl,
+    siteLogoUrl,
+    classKey: badgeClass.imageStorageKey,
+    eventKey: badgeClass.event?.badgeImageStorageKey ?? null,
+    issuerKey: issuer?.imageStorageKey ?? null,
+  });
   return badgeClassDocument({
     baseUrl,
     classId: badgeClass.id,
     name: badgeClass.name,
     description: badgeClass.description,
     criteria: badgeClass.criteriaNarrative,
-    image,
+    image: image.url,
   });
 }
 
@@ -80,18 +95,33 @@ export type PublicBadge = {
   issuedAt: string | null;
   evidencePermalink: string | null;
   assertionUrl: string;
+  imageUrl: string;
   revokedAt: string | null;
 };
 
 /** Reading a badge never issues the linked certificate. */
-export async function publicBadge(db: BadgeDb, baseUrl: string, slug: string, issuerName: string): Promise<PublicBadge | null> {
+export async function publicBadge(
+  db: BadgeDb,
+  baseUrl: string,
+  slug: string,
+  issuerName: string,
+  siteLogoUrl = "",
+): Promise<PublicBadge | null> {
   const assertion = await db.badgeAssertion.findUnique({
     where: { slug },
-    include: { certificate: true, badgeClass: true },
+    include: { certificate: true, badgeClass: { include: { event: { select: { badgeImageStorageKey: true } } } } },
   });
   if (!assertion) {
     return null;
   }
+  const issuer = await db.badgeIssuer.findFirst({ select: { imageStorageKey: true } });
+  const image = resolveBadgeImage({
+    baseUrl,
+    siteLogoUrl,
+    classKey: assertion.badgeClass.imageStorageKey,
+    eventKey: assertion.badgeClass.event?.badgeImageStorageKey ?? null,
+    issuerKey: issuer?.imageStorageKey ?? null,
+  });
   const revoked = assertion.status === "revoked";
   const base = baseUrl.replace(/\/$/, "");
   return {
@@ -103,6 +133,7 @@ export async function publicBadge(db: BadgeDb, baseUrl: string, slug: string, is
     issuedAt: assertion.issuedAt ? assertion.issuedAt.toISOString() : null,
     evidencePermalink: assertion.certificate ? `${base}/c/${assertion.certificate.slug}` : null,
     assertionUrl: `${base}/badges/assertions/${assertion.uuid}.json`,
+    imageUrl: image.url,
     revokedAt: revoked && assertion.revokedAt ? assertion.revokedAt.toISOString() : null,
   };
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Inject, NotFoundException, Param, Post, Req, StreamableFile, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, HttpCode, Inject, NotFoundException, Param, Post, Req, Res, StreamableFile, UseGuards } from "@nestjs/common";
 import { isPermalinkSlug } from "@certificados/shared";
 import { z } from "zod";
 import { AdminGuard, type AdminRequest } from "../auth/admin.guard";
@@ -10,7 +10,10 @@ import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
 import { validationFailed } from "../common/http";
 import { PrismaService } from "../prisma/prisma.service";
-import { badgeImageUrl, DEFAULT_BADGE_SVG } from "./default-badge";
+import { DEFAULT_BADGE_SVG } from "./default-badge";
+import { MAX_BADGE_IMAGE_BYTES } from "./badge-image";
+import { BadgeImageService, type BadgeImageScope } from "./badge-images.service";
+import { readLimitedStream } from "../templates/image-file";
 import { SHARE_PNG } from "./share-image";
 import { revokeBadgeOnly } from "./badge-sync";
 import { assertionJson, classJson, issuerJson, publicBadge, revocationsJson, verifyBadge, verifyCertificate } from "./badge-documents";
@@ -28,6 +31,7 @@ export class BadgeDocumentController {
   constructor(
     @Inject(ENV) private readonly env: AppEnv,
     @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(BadgeImageService) private readonly images: BadgeImageService,
   ) {}
 
   @Get("default.svg")
@@ -44,10 +48,22 @@ export class BadgeDocumentController {
     return new StreamableFile(SHARE_PNG);
   }
 
+  @Get("images/:name")
+  async storedImage(@Param("name") name: string, @Res({ passthrough: true }) response: { setHeader(name: string, value: string): void }) {
+    const file = await this.images.readPublic(name);
+    if (!file) {
+      throw new NotFoundException();
+    }
+    for (const [key, value] of Object.entries(file.headers)) {
+      response.setHeader(key, value);
+    }
+    return new StreamableFile(file.body, { type: file.headers["Content-Type"], length: file.body.length });
+  }
+
   @Get("issuer.json")
   @Header("Content-Type", "application/ld+json; charset=utf-8")
   issuer() {
-    return issuerJson(this.prisma, this.env.PUBLIC_BASE_URL, this.env.SITE_NAME, this.env.PRIVACY_CONTACT_EMAIL);
+    return issuerJson(this.prisma, this.env.PUBLIC_BASE_URL, this.env.SITE_NAME, this.env.PRIVACY_CONTACT_EMAIL, this.env.SITE_LOGO_URL);
   }
 
   @Get("revocations.json")
@@ -59,8 +75,7 @@ export class BadgeDocumentController {
   @Get("classes/:id")
   @Header("Content-Type", "application/ld+json; charset=utf-8")
   async badgeClass(@Param("id") id: string) {
-    const image = badgeImageUrl(this.env.PUBLIC_BASE_URL, this.env.SITE_LOGO_URL);
-    const document = await classJson(this.prisma, this.env.PUBLIC_BASE_URL, stripJson(id), image);
+    const document = await classJson(this.prisma, this.env.PUBLIC_BASE_URL, stripJson(id), this.env.SITE_LOGO_URL);
     if (!document) {
       throw new NotFoundException();
     }
@@ -93,7 +108,7 @@ export class BadgePageController {
     if (!isPermalinkSlug(slug)) {
       throw new NotFoundException();
     }
-    const badge = await publicBadge(this.prisma, this.env.PUBLIC_BASE_URL, slug, this.env.SITE_NAME);
+    const badge = await publicBadge(this.prisma, this.env.PUBLIC_BASE_URL, slug, this.env.SITE_NAME, this.env.SITE_LOGO_URL);
     if (!badge) {
       throw new NotFoundException();
     }
@@ -117,7 +132,7 @@ export class PublicBadgeController {
     if (!isPermalinkSlug(slug)) {
       throw new NotFoundException();
     }
-    const badge = await publicBadge(this.prisma, this.env.PUBLIC_BASE_URL, slug, this.env.SITE_NAME);
+    const badge = await publicBadge(this.prisma, this.env.PUBLIC_BASE_URL, slug, this.env.SITE_NAME, this.env.SITE_LOGO_URL);
     if (!badge) {
       throw new NotFoundException();
     }
@@ -181,3 +196,68 @@ export class BadgeAdminController {
     return { id, status: "revoked" as const };
   }
 }
+
+@Controller("admin")
+@UseGuards(AdminGuard)
+export class BadgeImageController {
+  constructor(@Inject(BadgeImageService) private readonly images: BadgeImageService) {}
+
+  @Get("badge-image")
+  @UseGuards(AdminRoleGuard)
+  instance() {
+    return this.images.instance();
+  }
+
+  @Post("badge-image")
+  @UseGuards(AdminRoleGuard)
+  uploadInstance(@Req() request: UploadRequest) {
+    return this.upload(request, "instance", null);
+  }
+
+  @Delete("badge-image")
+  @UseGuards(AdminRoleGuard)
+  clearInstance(@Req() request: UploadRequest) {
+    return this.images.clear("instance", null, request.adminUser!.id, request.ip ?? null);
+  }
+
+  @Get("events/:id/badge-image")
+  event(@Param("id") id: string) {
+    return this.images.event(id);
+  }
+
+  @Post("events/:id/badge-image")
+  uploadEvent(@Req() request: UploadRequest, @Param("id") id: string) {
+    return this.upload(request, "event", id);
+  }
+
+  @Delete("events/:id/badge-image")
+  clearEvent(@Req() request: UploadRequest, @Param("id") id: string) {
+    return this.images.clear("event", id, request.adminUser!.id, request.ip ?? null);
+  }
+
+  @Get("badge-classes/:id/image")
+  badgeClass(@Param("id") id: string) {
+    return this.images.badgeClass(id);
+  }
+
+  @Post("badge-classes/:id/image")
+  uploadClass(@Req() request: UploadRequest, @Param("id") id: string) {
+    return this.upload(request, "class", id);
+  }
+
+  @Delete("badge-classes/:id/image")
+  @HttpCode(200)
+  clearClass(@Req() request: UploadRequest, @Param("id") id: string) {
+    return this.images.clear("class", id, request.adminUser!.id, request.ip ?? null);
+  }
+
+  private async upload(request: UploadRequest, scope: BadgeImageScope, targetId: string | null) {
+    const body = await readLimitedStream(request, MAX_BADGE_IMAGE_BYTES);
+    if (!body.ok) {
+      throw validationFailed([{ field: "file", message: "La imagen supera 1 MB." }]);
+    }
+    return this.images.set(scope, targetId, body.buffer, request.adminUser!.id, request.ip ?? null);
+  }
+}
+
+type UploadRequest = AdminRequest & AsyncIterable<Uint8Array> & { ip?: string };

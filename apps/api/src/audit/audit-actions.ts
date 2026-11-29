@@ -11,6 +11,8 @@ export const AUDIT_ACTIONS = [
   "template_export",
   "template_import",
   "certificate_revoke",
+  "badge_image_set",
+  "badge_image_clear",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

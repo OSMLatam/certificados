@@ -287,10 +287,31 @@ sequenceDiagram
 
 ## 10. Imagen del badge
 
-- **Evento (`event_role`):** al auto-crear BadgeClass desde `allowed_roles`, usar **imagen default de instancia** (logo `SITE_LOGO_URL` / asset embebido) si el admin no subió PNG/SVG. Override opcional en admin por BadgeClass. Puede derivarse después de miniatura del certificado (Should).
-- **Actividad OSM:** iconografía estándar por tipo (changeset, nota, etc.) configurable; seed F3 puede incluir PNGs por familia.
+La plataforma guarda las imágenes en el storage (MinIO), con la misma idea que el fondo de una plantilla. La clave es `badge-images/<sha256>.<png|svg>`.
 
-Editor simple: upload de PNG/SVG por BadgeClass. **Sin baking** (el PNG no lleva la assertion embebida). Plantillas reutilizables y baking: [evolución futura](./01-vision-y-alcance.md#11-evolución-futura-post-v10).
+**Dónde se guarda**
+
+| Ámbito | Columna | Quién la cambia |
+|--------|---------|-----------------|
+| Clase | `badge_classes.image_storage_key` | Admin o editor (`POST /api/v1/admin/badge-classes/{id}/image`) |
+| Evento | `events.badge_image_storage_key` | Quien edita plantillas. Una imagen para todas las clases `event_role` del evento |
+| Instancia | `badge_issuers.image_storage_key` | Solo el administrador, en **Insignias** |
+
+**Orden para elegir la imagen** de una BadgeClass, de la página `/b/` y del JSON de la clase:
+
+1. la imagen de la propia clase;
+2. la del evento;
+3. la de la instancia (issuer);
+4. `SITE_LOGO_URL`;
+5. `/badges/default.svg`.
+
+`issuer.json` usa el mismo final de la lista: imagen de la instancia, luego `SITE_LOGO_URL`, luego `/badges/default.svg`.
+
+Se sirven en `GET /badges/images/<sha256>.<ext>` (público, `Cache-Control` immutable). Un SVG lleva `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'` y `X-Content-Type-Options: nosniff`. Al subir o quitar una imagen se borra el `assertion_json` cacheado de las aserciones que usaban esa imagen.
+
+**Al subir:** PNG cuadrado de 256 a 2048 px, o SVG, ambos de máximo 1 MB. El SVG se rechaza si trae script, `foreignObject`, atributos `on*`, `iframe`, `embed`, `object`, un `href`/`xlink:href` que no sea un `#fragmento` o una imagen `data:` PNG/JPEG, `url()` externas o un `DOCTYPE`. **Sin baking** (el PNG no lleva la assertion embebida).
+
+**Actividad OSM:** iconografía estándar por tipo (changeset, nota, etc.) configurable; seed F3 puede incluir PNGs por familia. Plantillas reutilizables y baking: [evolución futura](./01-vision-y-alcance.md#11-evolución-futura-post-v10).
 
 ---
 
