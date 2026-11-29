@@ -10,11 +10,10 @@ import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
 import { validationFailed } from "../common/http";
 import { PrismaService } from "../prisma/prisma.service";
-import { DEFAULT_BADGE_SVG } from "./default-badge";
 import { MAX_BADGE_IMAGE_BYTES } from "./badge-image";
 import { BadgeImageService, type BadgeImageScope } from "./badge-images.service";
+import { instanceBadgeSvg, instanceSharePng } from "./instance-badge-files";
 import { readLimitedStream } from "../templates/image-file";
-import { SHARE_PNG } from "./share-image";
 import { revokeBadgeOnly } from "./badge-sync";
 import { assertionJson, classJson, issuerJson, publicBadge, revocationsJson, verifyBadge, verifyCertificate } from "./badge-documents";
 
@@ -28,24 +27,32 @@ function stripJson(id: string): string {
 
 @Controller("badges")
 export class BadgeDocumentController {
+  private readonly defaultSvg: string;
+  private readonly sharePng: Buffer;
+
   constructor(
     @Inject(ENV) private readonly env: AppEnv,
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(BadgeImageService) private readonly images: BadgeImageService,
-  ) {}
+  ) {
+    this.defaultSvg = instanceBadgeSvg(this.env.INSTANCE);
+    this.sharePng = instanceSharePng(this.env.INSTANCE);
+  }
 
   @Get("default.svg")
   @Header("Content-Type", "image/svg+xml; charset=utf-8")
   @Header("Cache-Control", "public, max-age=86400")
+  @Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+  @Header("X-Content-Type-Options", "nosniff")
   defaultImage(): string {
-    return DEFAULT_BADGE_SVG;
+    return this.defaultSvg;
   }
 
   @Get("share.png")
   @Header("Content-Type", "image/png")
   @Header("Cache-Control", "public, max-age=86400")
   shareImage(): StreamableFile {
-    return new StreamableFile(SHARE_PNG);
+    return new StreamableFile(this.sharePng);
   }
 
   @Get("images/:name")
