@@ -7,6 +7,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { RevokeDialog } from "./RevokeDialog";
 import { ApiError, invalidFormMessage } from "./form-feedback";
 import { importSummary } from "./import-summary";
+import { issuedCertificateWarning, PersonEditForm } from "./PersonEditForm";
 
 type EventDetail = {
   id: string;
@@ -22,6 +23,7 @@ type EventDetail = {
   mailFromName?: string | null;
   mailFromAddress?: string | null;
   replyTo?: string | null;
+  createdById?: string;
 };
 
 type Certificate = {
@@ -45,8 +47,10 @@ type Participant = {
   id: string;
   fullName: string;
   email: string | null;
+  countryCode: string | null;
   docTypeCode: string | null;
   docNumber: string | null;
+  activityTitle: string | null;
   certificates: Certificate[];
 };
 
@@ -56,12 +60,32 @@ const DOC_TYPES = ["CC", "CE", "TI"];
 export function EventPage({ eventId }: { eventId: string }) {
   return (
     <AdminShell title="Evento">
-      {(me) => <EventBody eventId={eventId} canErase={me.role === "admin"} mailConfigured={me.mailConfigured === true} />}
+      {(me) => (
+        <EventBody
+          eventId={eventId}
+          actorId={me.id}
+          actorRole={me.role}
+          canErase={me.role === "admin"}
+          mailConfigured={me.mailConfigured === true}
+        />
+      )}
     </AdminShell>
   );
 }
 
-function EventBody({ eventId, canErase, mailConfigured }: { eventId: string; canErase: boolean; mailConfigured: boolean }) {
+function EventBody({
+  eventId,
+  actorId,
+  actorRole,
+  canErase,
+  mailConfigured,
+}: {
+  eventId: string;
+  actorId: string;
+  actorRole: "admin" | "editor" | null;
+  canErase: boolean;
+  mailConfigured: boolean;
+}) {
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [people, setPeople] = useState<Participant[]>([]);
   const [venues, setVenues] = useState<Venue[]>([]);
@@ -79,6 +103,10 @@ function EventBody({ eventId, canErase, mailConfigured }: { eventId: string; can
   const [venueCode, setVenueCode] = useState("");
   const [revokeId, setRevokeId] = useState<string | null>(null);
   const [eraseId, setEraseId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(() => {
+    const hash = window.location.hash;
+    return hash.startsWith("#editar-") ? decodeURIComponent(hash.slice("#editar-".length)) : null;
+  });
 
   function reload() {
     void api<EventDetail>(`/api/v1/admin/events/${eventId}`).then(setEvent, (reason: unknown) => {
@@ -175,10 +203,34 @@ function EventBody({ eventId, canErase, mailConfigured }: { eventId: string; can
       <h2>Participantes</h2>
       <p>Aún no generado: se genera al abrir el enlace. Puedes copiarlo o enviarlo por correo.</p>
       <ul>
-        {people.map((person) => (
-          <li key={person.id}>
+        {people.map((person) => {
+          const canEdit = actorRole === "admin" || (actorRole === "editor" && event?.createdById === actorId);
+          const issued = person.certificates.filter((certificate) => certificate.status === "issued").length;
+          return (
+            <li key={person.id} id={`editar-${person.id}`}>
             {person.fullName}
             {person.email ? ` · ${person.email}` : person.docTypeCode && person.docNumber ? ` · ${person.docTypeCode} ${person.docNumber}` : ""}
+            {canEdit ? (
+              <button type="button" onClick={() => setEditingId(person.id)}>
+                Editar
+              </button>
+            ) : null}
+            {issued > 0 ? <p>{issuedCertificateWarning(issued)}</p> : null}
+            {canEdit && editingId === person.id ? (
+              <PersonEditForm
+                eventId={eventId}
+                person={person}
+                onCancel={() => setEditingId(null)}
+                onDone={(message, close) => {
+                  setSuccess(message);
+                  setError(null);
+                  if (close) {
+                    setEditingId(null);
+                  }
+                  reload();
+                }}
+              />
+            ) : null}
             {canErase ? (
               <button type="button" onClick={() => setEraseId(person.id)}>
                 Borrar datos personales
@@ -271,7 +323,8 @@ function EventBody({ eventId, canErase, mailConfigured }: { eventId: string; can
               ))}
             </ul>
           </li>
-        ))}
+          );
+        })}
       </ul>
       <form
         className="stack"

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, type Me } from "./api";
 import { AdminShell } from "./AdminShell";
 import { FormAlert } from "./FormAlert";
 
@@ -18,7 +18,7 @@ type CertificateHit = {
 type PersonHit = {
   id: string;
   fullName: string;
-  event: { id: string; name: string; startDate: string; withdrawn?: boolean };
+  event: { id: string; name: string; startDate: string; withdrawn?: boolean; createdById?: string };
   venue: { id: string; name: string } | null;
   email: string | null;
   document: { countryCode: string; docTypeCode: string; docNumber: string } | null;
@@ -37,12 +37,12 @@ const STATUS_LABEL: Record<string, string> = {
 export function ParticipantsSearchPage() {
   return (
     <AdminShell title="Buscar participantes">
-      {() => <SearchBody />}
+      {(me) => <SearchBody me={me} />}
     </AdminShell>
   );
 }
 
-function SearchBody() {
+function SearchBody({ me }: { me: Me }) {
   const [events, setEvents] = useState<EventOption[]>([]);
   const [includeWithdrawn, setIncludeWithdrawn] = useState(false);
   const [eventId, setEventId] = useState("");
@@ -166,7 +166,14 @@ function SearchBody() {
             {rows.map((row) => (
               <tr key={`${row.person.id}-${row.certificate?.slug ?? "none"}`}>
                 {row.first ? (
-                  <td rowSpan={row.span}>{row.person.fullName}</td>
+                  <td rowSpan={row.span}>
+                    {row.person.fullName}
+                    {me.role === "admin" || (me.role === "editor" && row.person.event.createdById === me.id) ? (
+                      <div>
+                        <a href={`/admin/events/${row.person.event.id}#editar-${row.person.id}`}>Editar</a>
+                      </div>
+                    ) : null}
+                  </td>
                 ) : null}
                 {row.first ? (
                   <td rowSpan={row.span}>
