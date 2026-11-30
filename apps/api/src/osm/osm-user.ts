@@ -16,6 +16,12 @@ const API_METRICS = new Set(["account_age_years", "changesets_count", "traces_co
 
 const YEAR_MS = 365.25 * 24 * 60 * 60 * 1000;
 
+export function parseChangesetUid(xml: string): string | null {
+  const tag = xml.match(/<changeset\b([^>]*?)\/?>/);
+  const uid = tag?.[1]?.match(/\buid="(\d+)"/);
+  return uid?.[1] ?? null;
+}
+
 export function parseOsmPublicUserXml(xml: string): OsmUserSnapshot | null {
   const tag = xml.match(/<user\b([^>]*)>/);
   if (!tag?.[1]) {

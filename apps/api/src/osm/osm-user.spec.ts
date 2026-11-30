@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { metricValue, parseOsmPublicUserXml, ruleMatches } from "./osm-user";
+import { metricValue, parseChangesetUid, parseOsmPublicUserXml, ruleMatches } from "./osm-user";
 
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <osm version="0.6">
@@ -30,5 +30,15 @@ describe("OSM user metrics", () => {
 
   it("returns null when the username does not exist", () => {
     assert.equal(parseOsmPublicUserXml("<osm></osm>"), null);
+  });
+
+  it("reads the changeset owner and ignores a later comment uid", () => {
+    const changesets = `<osm version="0.6">
+      <changeset id="9" user="editor" uid="42" created_at="2024-01-01T00:00:00Z" open="false">
+        <discussion><comment uid="99" user="other" date="2024-01-02T00:00:00Z">hola</comment></discussion>
+      </changeset>
+    </osm>`;
+    assert.equal(parseChangesetUid(changesets), "42");
+    assert.equal(parseChangesetUid("<osm version=\"0.6\"></osm>"), null);
   });
 });

@@ -86,8 +86,9 @@ function OsmBody() {
           setError(null);
           void api(`/api/v1/admin/osm-badges/import?classId=${encodeURIComponent(classId)}`, { method: "POST", body }).then(
             (report) => {
-              const result = report as { issued: number; skipped: number; errors: { message: string }[] };
-              setSuccess(`Emitidas ${result.issued}, ya existentes ${result.skipped}, errores ${result.errors.length}.`);
+              const result = report as { issued: number; skipped: number; errors: { message: string }[]; notes?: { message: string }[] };
+              const notes = (result.notes ?? []).map((note) => note.message).join(" ");
+              setSuccess(`Emitidas ${result.issued}, ya existentes ${result.skipped}, errores ${result.errors.length}.${notes ? ` ${notes}` : ""}`);
               reload();
             },
             (reason: unknown) => setError(reason),

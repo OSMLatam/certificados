@@ -57,7 +57,7 @@ describe("phase 3 osm activity", () => {
       [quietId, user(quietId, `quiet-${stamp}`, 500)],
     ]);
     const directory: OsmDirectory = {
-      async userByName(username: string) {
+      async resolveByName(username: string) {
         return [...users.values()].find((item) => item.displayName === username) ?? null;
       },
       async userById(id: string) {

@@ -25,6 +25,7 @@ export type AwardeeReport = {
   issued: number;
   skipped: number;
   errors: { row: number; message: string }[];
+  notes: { row: number; message: string }[];
 };
 
 export type SyncReport = {
@@ -112,23 +113,22 @@ export class OsmActivityService {
       throw new NotFoundException();
     }
     const rows = parseAwardeeCsv(csv);
-    const report: AwardeeReport = { rowsTotal: rows.length, issued: 0, skipped: 0, errors: [] };
+    const report: AwardeeReport = { rowsTotal: rows.length, issued: 0, skipped: 0, errors: [], notes: [] };
     for (const row of rows) {
       if (row.error) {
         report.errors.push({ row: row.line, message: row.error });
         continue;
       }
       try {
-        const user = await directory.userByName(row.username);
-        if (!user) {
-          report.errors.push({ row: row.line, message: `No existe el usuario OSM «${row.username}».` });
+        const resolved = await this.resolveAwardee(row, directory);
+        if (resolved.error || !resolved.user) {
+          report.errors.push({ row: row.line, message: resolved.error ?? "No se pudo resolver el usuario en OpenStreetMap." });
           continue;
         }
-        if (row.osmId && row.osmId !== user.id) {
-          report.errors.push({ row: row.line, message: "El osm_id no coincide con el usuario." });
-          continue;
+        const outcome = await this.issue(badgeClass.id, resolved.user, row.earnedAt ?? new Date(), row.evidenceUrl);
+        if (resolved.note) {
+          report.notes.push({ row: row.line, message: resolved.note });
         }
-        const outcome = await this.issue(badgeClass.id, user, row.earnedAt ?? new Date(), row.evidenceUrl);
         if (outcome === "issued") {
           report.issued += 1;
         } else {
@@ -188,7 +188,7 @@ export class OsmActivityService {
     this.requireOsm();
     let user: OsmUserSnapshot | null = null;
     if (input.osmUsername) {
-      user = await directory.userByName(input.osmUsername);
+      user = await this.resolveByUsername(input.osmUsername, directory);
       if (!user) {
         return { message: "No hay insignias de actividad para ese usuario.", items: [] as PublicHit[] };
       }
@@ -232,6 +232,56 @@ export class OsmActivityService {
         issuedAt: row.issuedAt ? row.issuedAt.toISOString() : null,
       })),
     };
+  }
+
+  private async resolveAwardee(
+    row: ParsedRow,
+    directory: OsmDirectory,
+  ): Promise<{ user: OsmUserSnapshot | null; note: string | null; error: string | null }> {
+    if (row.osmId) {
+      const user = await directory.userById(row.osmId);
+      if (!user) {
+        return { user: null, note: null, error: `No existe el usuario OSM «${row.osmId}».` };
+      }
+      return { user, note: renameNote(user.displayName, row.username), error: null };
+    }
+    const user = await this.resolveByUsername(row.username, directory);
+    if (!user) {
+      return {
+        user: null,
+        note: null,
+        error: `No se pudo identificar a «${row.username}» por nombre (puede no tener ediciones). Agrega su osm_id en el CSV.`,
+      };
+    }
+    return { user, note: renameNote(user.displayName, row.username), error: null };
+  }
+
+  private async resolveByUsername(username: string, directory: OsmDirectory): Promise<OsmUserSnapshot | null> {
+    const knownId = await this.knownOsmId(username);
+    if (knownId) {
+      return directory.userById(knownId);
+    }
+    return directory.resolveByName(username);
+  }
+
+  private async knownOsmId(username: string): Promise<string | null> {
+    const name = username.trim();
+    if (!name) {
+      return null;
+    }
+    const matches = { equals: name, mode: "insensitive" as const };
+    const admin = await this.prisma.adminUser.findFirst({
+      where: { osmUsername: matches },
+      select: { osmId: true },
+    });
+    if (admin) {
+      return admin.osmId.toString();
+    }
+    const profile = await this.prisma.osmProfile.findFirst({
+      where: { osmUsername: matches },
+      select: { osmId: true },
+    });
+    return profile ? profile.osmId.toString() : null;
   }
 
   private async evaluate(
@@ -428,6 +478,17 @@ function toClass(row: {
     externalSource: row.externalSource,
     isActive: row.isActive,
   };
+}
+
+function namesDiffer(current: string, given: string): boolean {
+  return current.localeCompare(given, "en", { sensitivity: "accent" }) !== 0;
+}
+
+function renameNote(current: string, given: string): string | null {
+  if (!namesDiffer(current, given)) {
+    return null;
+  }
+  return `El usuario ahora se llama «${current}».`;
 }
 
 function isUnique(error: unknown): boolean {
