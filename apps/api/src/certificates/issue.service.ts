@@ -33,6 +33,7 @@ const certificateInclude = {
   template: { include: { backgroundFile: true } },
   storedFile: true,
   badgeAssertion: { select: { slug: true } },
+  replacedBy: { select: { slug: true } },
 } satisfies Prisma.CertificateInclude;
 
 type Loaded = Prisma.CertificateGetPayload<{ include: typeof certificateInclude }>;
@@ -53,6 +54,8 @@ export type PublicCertificate = {
   documentMasked: string | null;
   permalink: string;
   badgeSlug: string | null;
+  replacedBySlug: string | null;
+  replacedByPermalink: string | null;
   legal: PublicLegal | null;
 };
 
@@ -358,6 +361,7 @@ export class IssueService {
     const issued = certificate.status === "issued";
     const role = revoked ? null : await this.prisma.role.findUnique({ where: { code: certificate.roleCode } });
     const when = certificate.venue?.eventDate ?? certificate.event.startDate;
+    const replacement = revoked ? certificate.replacedBy?.slug ?? null : null;
     return {
       slug: certificate.slug,
       status: certificate.status,
@@ -374,6 +378,8 @@ export class IssueService {
       documentMasked: revoked ? null : maskDocument(certificate.participant.docTypeCode, certificate.participant.docNumber),
       permalink: this.permalink(certificate.slug),
       badgeSlug: certificate.badgeAssertion?.slug ?? null,
+      replacedBySlug: replacement,
+      replacedByPermalink: replacement ? this.permalink(replacement) : null,
       legal: issued && !revoked ? publicLegal(certificate.legalSnapshot) : null,
     };
   }

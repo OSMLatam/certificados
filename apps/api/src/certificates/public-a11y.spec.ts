@@ -144,6 +144,28 @@ describe("public accessibility", () => {
       const revokedAxe = await axeViolations(revokedPage);
       assert.deepEqual(revokedAxe, []);
       await revokedPage.close();
+
+      const replacedHtml = withFetch(
+        permalinkPage("abcdEFGH1234", chrome, "org@osm.lat"),
+        {
+          status: "revoked",
+          fullName: "Ada Lovelace",
+          revokeReason: "Corrección de datos",
+          revokedAt: "2026-11-25T15:00:00.000Z",
+          replacedBySlug: "newSLUG123456",
+        },
+        200,
+      );
+      const replacedPage = await browser.newPage();
+      await replacedPage.setContent(replacedHtml, { waitUntil: "domcontentloaded" });
+      await replacedPage.waitForFunction(() => document.body.innerText.includes("Reemplazado por"));
+      const replacedText = await replacedPage.evaluate(() => document.body.innerText);
+      assert.match(replacedText, /Reemplazado por el certificado vigente/);
+      assert.equal(replacedText.includes("Ada Lovelace"), false);
+      assert.equal(replacedText.includes("Corrección de datos"), false);
+      const href = await replacedPage.$eval("a[href^='/c/']", (anchor) => (anchor as HTMLAnchorElement).getAttribute("href"));
+      assert.equal(href, "/c/newSLUG123456");
+      await replacedPage.close();
     } finally {
       await browser.close();
     }

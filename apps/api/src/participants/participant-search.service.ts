@@ -30,7 +30,7 @@ type SearchCertificate = {
 export type ParticipantSearchItem = {
   id: string;
   fullName: string;
-  event: { id: string; name: string; startDate: string; withdrawn: boolean };
+  event: { id: string; name: string; startDate: string; withdrawn: boolean; createdById: string };
   venue: { id: string; name: string } | null;
   email: string | null;
   document: { countryCode: string; docTypeCode: string; docNumber: string } | null;
@@ -167,7 +167,7 @@ export class ParticipantSearchService {
       countryCode: string | null;
       docTypeCode: string | null;
       docNumber: string | null;
-      event: { id: string; name: string; startDate: Date; deletedAt: Date | null };
+      event: { id: string; name: string; startDate: Date; deletedAt: Date | null; createdById: string };
       venue: { id: string; name: string } | null;
       certificates: Array<{
         roleCode: string;
@@ -203,6 +203,7 @@ export class ParticipantSearchService {
         name: person.event.name,
         startDate: formatDateOnly(person.event.startDate),
         withdrawn: person.event.deletedAt !== null,
+        createdById: person.event.createdById,
       },
       venue: person.venue ? { id: person.venue.id, name: person.venue.name } : null,
       email: person.email ? (reveal ? person.email : maskEmail(person.email)) : null,

@@ -60,6 +60,14 @@ fetch("/api/v1/public/certificates/" + encodeURIComponent(slug))
         line.textContent = "Revocado el " + when;
         root.append(line);
       }
+      if (data.replacedBySlug) {
+        const replaced = document.createElement("p");
+        const anchor = document.createElement("a");
+        anchor.href = "/c/" + encodeURIComponent(data.replacedBySlug);
+        anchor.textContent = "el certificado vigente";
+        replaced.append("Reemplazado por ", anchor, ".");
+        root.append(replaced);
+      }
       if (contactEmail) {
         const help = document.createElement("p");
         help.textContent = "Si crees que es un error, escribe a " + contactEmail;

@@ -218,7 +218,7 @@ describe("planParticipantImport", () => {
     if (!planned.ok) {
       assert.equal(
         planned.issues[0]?.message,
-        'Fila 2: ya existe una persona con este documento (o correo) llamada "Cami Soto"; aquí viene como "Camila Soto Lara". Corrige el nombre para que coincida, o corrige primero a la persona existente.',
+        'Fila 2: ya existe una persona con este documento (o correo) llamada "Cami Soto"; aquí viene como "Camila Soto Lara". Corrige el nombre para que coincida, o corrige primero a la persona existente. Si es una corrección, usa Editar persona.',
       );
     }
   });
@@ -233,6 +233,7 @@ describe("planParticipantImport", () => {
     assert.equal(planned.ok, false);
     if (!planned.ok) {
       assert.match(planned.issues[0]?.message ?? "", /Fila 2: ya existe una persona/);
+      assert.match(planned.issues[0]?.message ?? "", /Si es una corrección, usa Editar persona/);
     }
   });
 

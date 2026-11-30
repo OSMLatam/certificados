@@ -247,6 +247,7 @@ model Certificate {
   folio              Int?
   revokedAt          DateTime?         @map("revoked_at") @db.Timestamptz(6)
   revokeReason       String?           @map("revoke_reason")
+  replacedById       String?           @map("replaced_by_certificate_id") @db.Uuid
   /// Copied at issue time on AC3 (Fase 2). Always null on osm.lat.
   legalSnapshot      Json?             @map("legal_snapshot")
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -257,6 +258,8 @@ model Certificate {
   venue       Venue?               @relation(fields: [venueId], references: [id])
   template    CertificateTemplate? @relation(fields: [templateId], references: [id])
   storedFile  StoredFile?          @relation(fields: [storedFileId], references: [id])
+  replacedBy  Certificate?         @relation("CertificateReplacement", fields: [replacedById], references: [id], onDelete: SetNull)
+  replacements Certificate[]       @relation("CertificateReplacement")
   accessLogs     PermalinkAccessLog[]
   badgeAssertion BadgeAssertion?
 

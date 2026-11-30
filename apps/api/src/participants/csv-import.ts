@@ -261,7 +261,7 @@ export function planParticipantImport(input: {
           field: "full_name",
           message: line(
             row,
-            `ya existe una persona con este documento (o correo) llamada "${current.fullName}"; aquí viene como "${mismatch.row.fullName.trim()}". Corrige el nombre para que coincida, o corrige primero a la persona existente.`,
+            `ya existe una persona con este documento (o correo) llamada "${current.fullName}"; aquí viene como "${mismatch.row.fullName.trim()}". Corrige el nombre para que coincida, o corrige primero a la persona existente. Si es una corrección, usa Editar persona.`,
           ),
         });
       }

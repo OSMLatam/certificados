@@ -1,9 +1,11 @@
-import { BadRequestException, Inject, Injectable, InternalServerErrorException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException, Optional } from "@nestjs/common";
 import { Prisma, type Certificate } from "@prisma/client";
 import {
   createPermalinkSlug,
   isNormalizeStrategy,
+  normalizeActivityKey,
   parseParticipantCsv,
+  parseParticipantIdentity,
   participantCsvTemplate,
   SLUG_GENERATION_ATTEMPTS,
   type ParticipantCsvRow,
@@ -14,8 +16,18 @@ import { readRoleCodes, validationFailed } from "../common/http";
 import { EventAccess } from "../events/event-access";
 import { resolveCertificateTemplate, resolveVenueId } from "../events/event-rules";
 import { PrismaService } from "../prisma/prisma.service";
-import { ensureEventRoleBadge } from "../badges/badge-sync";
+import { StorageService } from "../storage/storage.service";
+import { ensureEventRoleBadge, markEventRoleBadgeIssued, revokeEventRoleBadge } from "../badges/badge-sync";
 import { planParticipantImport, type ImportIssue } from "./csv-import";
+import { normalizeDocument, type StoredDocument } from "./document-rules";
+import {
+  activityRetargetCollides,
+  certificatesRetargeted,
+  participantFieldChanges,
+  printableParticipantChange,
+  replacementActivity,
+  type ParticipantSnapshot,
+} from "./participant-edit";
 
 export type ParticipantBody = {
   fullName: string;
@@ -28,12 +40,24 @@ export type ParticipantBody = {
   activityTitle?: string | null;
 };
 
+export type ParticipantUpdate = {
+  fullName: string;
+  email?: string;
+  countryCode?: string;
+  docTypeCode?: string;
+  docNumber?: string;
+  activityTitle?: string | null;
+};
+
+const DATA_CORRECTION = "Corrección de datos";
+
 @Injectable()
 export class ParticipantsService {
   constructor(
     @Inject(ENV) private readonly env: AppEnv,
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(EventAccess) private readonly events: EventAccess,
+    @Optional() @Inject(StorageService) private readonly storage?: StorageService,
   ) {}
 
   async list(eventId: string, page: number, pageSize: number) {
@@ -332,9 +356,252 @@ export class ParticipantsService {
     });
   }
 
+  async update(
+    eventId: string,
+    participantId: string,
+    body: ParticipantUpdate,
+    audit: { adminUserId: string; ipAddress: string | null },
+  ) {
+    const event = await this.events.visible(eventId);
+    await this.assertCanEdit(event, audit.adminUserId);
+    const current = await this.prisma.participant.findFirst({
+      where: { id: participantId, eventId, erasedAt: null },
+      include: { certificates: { include: { storedFile: true, badgeAssertion: { select: { slug: true } } } } },
+    });
+    if (!current) {
+      throw new NotFoundException();
+    }
+    const next = await this.validatedIdentity(eventId, participantId, body, current.activityTitle);
+    const before = participantSnapshot(current);
+    const after = participantSnapshot(next);
+    const changes = participantFieldChanges(before, after);
+    if (changes.length === 0) {
+      return this.toParticipant(current);
+    }
+    const targets = certificatesRetargeted(current.certificates, before.activityTitle, after.activityTitle);
+    if (activityRetargetCollides(current.certificates, targets, after.activityTitle)) {
+      throw validationFailed([
+        { field: "activityTitle", message: "Ese título de actividad choca con otro certificado vigente de la misma persona." },
+      ]);
+    }
+    const discard = printableParticipantChange(changes)
+      ? current.certificates.filter(
+          (certificate) => certificate.status === "pending" && certificate.mode === "pregenerated" && certificate.storedFile,
+        )
+      : [];
+    const nextKey = normalizeActivityKey(after.activityTitle ?? "");
+    let saved;
+    try {
+      saved = await this.prisma.$transaction(async (tx) => {
+        await tx.participant.update({
+          where: { id: current.id },
+          data: {
+            fullName: after.fullName ?? current.fullName,
+            email: after.email,
+            countryCode: after.countryCode,
+            docTypeCode: after.docTypeCode,
+            docNumber: after.docNumber,
+            activityTitle: after.activityTitle,
+          },
+        });
+        for (const certificate of targets) {
+          await tx.certificate.update({
+            where: { id: certificate.id },
+            data: { activityTitle: after.activityTitle, activityKey: nextKey },
+          });
+        }
+        for (const certificate of discard) {
+          if (!certificate.storedFile) {
+            continue;
+          }
+          await tx.certificate.update({ where: { id: certificate.id }, data: { storedFileId: null } });
+          await tx.storedFile.delete({ where: { id: certificate.storedFile.id } });
+        }
+        await tx.auditLog.create({
+          data: {
+            adminUserId: audit.adminUserId,
+            action: "participant_update",
+            entityType: "participant",
+            entityId: current.id,
+            ipAddress: audit.ipAddress,
+            metadata: { changes },
+          },
+        });
+        return tx.participant.findUniqueOrThrow({
+          where: { id: current.id },
+          include: { certificates: { orderBy: { roleCode: "asc" }, include: { badgeAssertion: { select: { slug: true } } } } },
+        });
+      });
+    } catch (error) {
+      if (isUniqueEmail(error)) {
+        throw validationFailed([{ field: "email", message: "Ese correo ya está en este evento." }]);
+      }
+      if (isActivityIndex(error)) {
+        throw validationFailed([
+          { field: "activityTitle", message: "Ese título de actividad choca con otro certificado vigente de la misma persona." },
+        ]);
+      }
+      throw error;
+    }
+    for (const certificate of discard) {
+      const key = certificate.storedFile?.storageKey;
+      if (key) {
+        await this.storage?.delete(key).catch(() => undefined);
+      }
+    }
+    return this.toParticipant(saved);
+  }
+
+  async reissue(eventId: string, participantId: string, audit: { adminUserId: string; ipAddress: string | null }) {
+    const event = await this.events.visible(eventId);
+    await this.assertCanEdit(event, audit.adminUserId);
+    const person = await this.prisma.participant.findFirst({
+      where: { id: participantId, eventId, erasedAt: null },
+      include: { certificates: true },
+    });
+    if (!person) {
+      throw new NotFoundException();
+    }
+    const issued = person.certificates.filter((certificate) => certificate.status === "issued");
+    if (issued.length === 0) {
+      throw validationFailed([{ field: "certificates", message: "No hay certificados emitidos para reemitir." }]);
+    }
+    const when = new Date();
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const occupied = person.certificates
+        .filter((certificate) => certificate.status !== "revoked" && certificate.status !== "issued")
+        .map((certificate) => ({ roleCode: certificate.roleCode, activityKey: certificate.activityKey }));
+      for (const certificate of issued) {
+        const activity = replacementActivity(person.activityTitle, certificate, occupied);
+        await tx.certificate.update({
+          where: { id: certificate.id },
+          data: { status: "revoked", revokedAt: when, revokeReason: DATA_CORRECTION },
+        });
+        await revokeEventRoleBadge(tx, certificate.id, DATA_CORRECTION, when);
+        const created = await createCertificate(tx, {
+          participantId: person.id,
+          eventId,
+          roleCode: certificate.roleCode,
+          mode: certificate.mode,
+          templateId: certificate.templateId,
+          venueId: certificate.venueId,
+          activityTitle: activity.activityTitle,
+          activityKey: activity.activityKey,
+        });
+        await tx.certificate.update({
+          where: { id: certificate.id },
+          data: { replacedById: created.id },
+        });
+        await markEventRoleBadgeIssued(tx, created.id, when);
+        occupied.push({ roleCode: certificate.roleCode, activityKey: activity.activityKey });
+        await tx.auditLog.create({
+          data: {
+            adminUserId: audit.adminUserId,
+            action: "certificate_revoke",
+            entityType: "certificate",
+            entityId: certificate.id,
+            ipAddress: audit.ipAddress,
+            metadata: { revoke_reason: DATA_CORRECTION, replaced_by: created.slug },
+          },
+        });
+      }
+      return tx.participant.findUniqueOrThrow({
+        where: { id: person.id },
+        include: { certificates: { orderBy: { roleCode: "asc" }, include: { badgeAssertion: { select: { slug: true } } } } },
+      });
+    });
+    return { ...this.toParticipant(saved), reissued: issued.length };
+  }
+
   async templateCsv(eventId: string): Promise<string> {
     await this.events.visible(eventId);
     return participantCsvTemplate();
+  }
+
+  private async assertCanEdit(event: { createdById: string }, adminUserId: string): Promise<void> {
+    const actor = await this.prisma.adminUser.findUnique({ where: { id: adminUserId } });
+    const ownEvent = actor?.role === "editor" && event.createdById === actor.id;
+    if (!actor?.isActive || (actor.role !== "admin" && !ownEvent)) {
+      throw new ForbiddenException();
+    }
+  }
+
+  private async validatedIdentity(
+    eventId: string,
+    participantId: string,
+    body: ParticipantUpdate,
+    previousActivityTitle: string | null,
+  ) {
+    const identity = parseParticipantIdentity({
+      email: body.email,
+      countryCode: body.countryCode,
+      docTypeCode: body.docTypeCode,
+      docNumber: body.docNumber,
+    });
+    if (!identity.ok) {
+      throw validationFailed(identity.issues.map((issue) => ({ field: issue.field, message: issue.message })));
+    }
+    let document: StoredDocument | null = null;
+    if (identity.document) {
+      const rule = await this.prisma.countryIdentityConfig.findUnique({
+        where: {
+          countryCode_docTypeCode: {
+            countryCode: identity.document.countryCode,
+            docTypeCode: identity.document.docTypeCode,
+          },
+        },
+      });
+      const normalized = normalizeDocument(
+        identity.document,
+        rule && isNormalizeStrategy(rule.normalize) ? { normalize: rule.normalize, validationRegex: rule.validationRegex } : null,
+      );
+      if (!normalized.ok) {
+        throw validationFailed([{ field: normalized.field, message: normalized.message }]);
+      }
+      document = normalized.value;
+    }
+    if (identity.email) {
+      const taken = await this.prisma.participant.findFirst({
+        where: { eventId, email: identity.email, NOT: { id: participantId } },
+      });
+      if (taken) {
+        throw validationFailed([
+          {
+            field: "email",
+            message: taken.erasedAt ? "Ese correo pertenece a un participante suprimido." : "Ese correo ya está en este evento.",
+          },
+        ]);
+      }
+    }
+    if (document) {
+      const taken = await this.prisma.participant.findFirst({
+        where: {
+          eventId,
+          countryCode: document.countryCode,
+          docTypeCode: document.docTypeCode,
+          docNumber: document.docNumber,
+          NOT: { id: participantId },
+        },
+      });
+      if (taken) {
+        throw validationFailed([
+          {
+            field: "docNumber",
+            message: taken.erasedAt ? "Ese documento pertenece a un participante suprimido." : "Ese documento ya está en este evento.",
+          },
+        ]);
+      }
+    }
+    const activityTitle =
+      body.activityTitle === undefined ? previousActivityTitle : body.activityTitle?.trim() || null;
+    return {
+      fullName: body.fullName.trim(),
+      email: identity.email,
+      countryCode: document?.countryCode ?? null,
+      docTypeCode: document?.docTypeCode ?? null,
+      docNumber: document?.docNumber ?? null,
+      activityTitle,
+    };
   }
 
   private toParticipant(row: {
@@ -420,7 +687,7 @@ async function createCertificate(
     activityTitle: string | null;
     activityKey: string;
   },
-): Promise<void> {
+): Promise<{ id: string; slug: string }> {
   for (let attempt = 0; attempt < SLUG_GENERATION_ATTEMPTS; attempt += 1) {
     try {
       const created = await tx.certificate.create({
@@ -438,7 +705,7 @@ async function createCertificate(
         },
       });
       await ensureEventRoleBadge(tx, created.id);
-      return;
+      return { id: created.id, slug: created.slug };
     } catch (error) {
       if (!isSlugCollision(error) || attempt === SLUG_GENERATION_ATTEMPTS - 1) {
         if (isSlugCollision(error)) {
@@ -452,6 +719,46 @@ async function createCertificate(
       }
     }
   }
+  throw new InternalServerErrorException({
+    statusCode: 500,
+    error: "Internal Server Error",
+    message: "SLUG_COLLISION",
+  });
+}
+
+function participantSnapshot(person: {
+  fullName: string;
+  email: string | null;
+  countryCode: string | null;
+  docTypeCode: string | null;
+  docNumber: string | null;
+  activityTitle: string | null;
+}): ParticipantSnapshot {
+  const country = person.countryCode?.trim() ?? "";
+  return {
+    fullName: person.fullName,
+    email: person.email,
+    countryCode: country.length > 0 ? country : null,
+    docTypeCode: person.docTypeCode,
+    docNumber: person.docNumber,
+    activityTitle: person.activityTitle,
+  };
+}
+
+function isUniqueEmail(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") {
+    return false;
+  }
+  const target = String(error.meta?.target ?? "");
+  return target.includes("email");
+}
+
+function isActivityIndex(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") {
+    return false;
+  }
+  const target = String(error.meta?.target ?? "");
+  return target.includes("activity");
 }
 
 function isSlugCollision(error: unknown): boolean {

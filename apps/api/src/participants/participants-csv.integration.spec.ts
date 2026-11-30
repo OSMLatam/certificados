@@ -232,7 +232,7 @@ describe("participant identity across imports", () => {
     try {
       await participants.importCsv(event.id, csv(["Cami Soto;cami@example.org;CO;CC;1000000101;asistente;;"]), "uno.csv", admin.id, null);
       const sentence =
-        'ya existe una persona con este documento (o correo) llamada "Cami Soto"; aquí viene como "Camila Soto Lara". Corrige el nombre para que coincida, o corrige primero a la persona existente.';
+        'ya existe una persona con este documento (o correo) llamada "Cami Soto"; aquí viene como "Camila Soto Lara". Corrige el nombre para que coincida, o corrige primero a la persona existente. Si es una corrección, usa Editar persona.';
       await expectIssue(
         () => participants.importCsv(event.id, csv(["Camila Soto Lara;cami@example.org;CO;CC;1000000101;voluntario;;"]), "dos.csv", admin.id, null),
         "full_name",

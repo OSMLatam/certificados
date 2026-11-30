@@ -304,6 +304,7 @@ export class EventsService {
       mailFromName: event.mailFromName,
       mailFromAddress: event.mailFromAddress,
       replyTo: event.replyTo,
+      createdById: event.createdById,
       venueCount: event._count?.venues ?? 0,
       participantCount: event._count?.participants ?? 0,
       withdrawn: event.deletedAt !== null,

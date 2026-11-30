@@ -65,7 +65,7 @@ export class SearchService {
     const labels = new Map(roles.map((role) => [role.code, role.label]));
     const items = people
       .flatMap((person) =>
-        person.certificates.map((certificate) => {
+        person.certificates.filter((certificate) => certificate.status !== "revoked").map((certificate) => {
           const when = certificate.venue?.eventDate ?? person.event.startDate;
           const revoked = certificate.status === "revoked";
           return {

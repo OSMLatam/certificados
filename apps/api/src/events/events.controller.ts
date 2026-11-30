@@ -54,6 +54,15 @@ const participantBody = z.object({
   activityTitle: z.string().trim().max(2000).nullable().optional(),
 });
 
+const participantUpdateBody = z.object({
+  fullName: z.string().trim().min(1, "Escribe el nombre.").max(255),
+  email: z.string().trim().max(255).optional(),
+  countryCode: z.string().trim().max(2).optional(),
+  docTypeCode: z.string().trim().max(10).optional(),
+  docNumber: z.string().trim().max(100).optional(),
+  activityTitle: z.string().trim().max(2000).nullable().optional(),
+});
+
 const pageQuery = z.object({
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(20),
@@ -115,6 +124,32 @@ export class EventsController {
   @HttpCode(201)
   createParticipant(@Req() request: RequestWithIp, @Param("id") id: string, @Body() body: unknown) {
     return this.participants.create(id, parse(participantBody, body), {
+      adminUserId: request.adminUser!.id,
+      ipAddress: request.ip ?? null,
+    });
+  }
+
+  @Patch(":id/participants/:participantId")
+  updateParticipant(
+    @Req() request: RequestWithIp,
+    @Param("id") id: string,
+    @Param("participantId") participantId: string,
+    @Body() body: unknown,
+  ) {
+    return this.participants.update(id, participantId, parse(participantUpdateBody, body), {
+      adminUserId: request.adminUser!.id,
+      ipAddress: request.ip ?? null,
+    });
+  }
+
+  @Post(":id/participants/:participantId/reissue")
+  @HttpCode(200)
+  reissueParticipant(
+    @Req() request: RequestWithIp,
+    @Param("id") id: string,
+    @Param("participantId") participantId: string,
+  ) {
+    return this.participants.reissue(id, participantId, {
       adminUserId: request.adminUser!.id,
       ipAddress: request.ip ?? null,
     });
