@@ -67,7 +67,7 @@ export class SearchService {
     const codes = [...new Set(people.flatMap((person) => person.certificates.map((certificate) => certificate.roleCode)))];
     const roles = await this.prisma.role.findMany({ where: { code: { in: codes } } });
     const labels = new Map(roles.map((role) => [role.code, role.label]));
-    const items = people
+    const certificateItems = people
       .flatMap((person) =>
         person.certificates.filter((certificate) => certificate.revokeReason !== "data_erasure").map((certificate) => {
           const when = certificate.venue?.eventDate ?? person.event.startDate;
@@ -93,9 +93,50 @@ export class SearchService {
           };
         }),
       )
+    const osmItems = query.kind === "email" ? await this.linkedOsmBadges(normalizeEmail(query.email)) : [];
+    const items = [...certificateItems, ...osmItems]
       .sort((left, right) => right.sort - left.sort || left.item.roleLabel.localeCompare(right.item.roleLabel, "es"))
       .map((entry) => entry.item);
     return { message: items.length === 0 ? EMPTY_MESSAGE : null, items };
+  }
+
+  private async linkedOsmBadges(email: string): Promise<{ sort: number; item: SearchItem }[]> {
+    const profile = await this.prisma.osmProfile.findFirst({ where: { email, linkedAt: { not: null } } });
+    if (!profile) {
+      return [];
+    }
+    const rows = await this.prisma.badgeAssertion.findMany({
+      where: {
+        osmProfileId: profile.id,
+        status: { not: "pending" },
+        badgeClass: { type: "osm_activity" },
+        OR: [{ revokeReason: null }, { revokeReason: { not: "data_erasure" } }],
+      },
+      include: { badgeClass: true },
+    });
+    return rows.map((row) => {
+      const revoked = row.status === "revoked";
+      const when = row.issuedAt ?? row.createdAt;
+      return {
+        sort: when.getTime(),
+        item: {
+          slug: row.slug,
+          permalink: `${this.base()}/b/${row.slug}`,
+          status: row.status,
+          fullName: revoked ? null : row.recipientName,
+          eventName: row.badgeClass.name,
+          year: when.getUTCFullYear(),
+          roleCode: "osm_activity",
+          roleLabel: "Insignia OSM",
+          activityTitle: null,
+          eventDate: formatDateOnly(when),
+          venueName: null,
+          badgeSlug: null,
+          replacedBySlug: null,
+          kind: "osm_badge",
+        },
+      };
+    });
   }
 
   private base(): string {

@@ -192,11 +192,11 @@ form.addEventListener("submit", (event) => {
       return;
     }
     estado.setAttribute("role", "status");
-    estado.textContent = payload.items.length === 1 ? "1 certificado." : payload.items.length + " certificados.";
+    estado.textContent = payload.items.length === 1 ? "1 resultado." : payload.items.length + " resultados.";
     for (const item of payload.items) {
       const line = document.createElement("li");
       const link = document.createElement("a");
-      link.href = "/c/" + encodeURIComponent(item.slug);
+      link.href = (item.kind === "osm_badge" ? "/b/" : "/c/") + encodeURIComponent(item.slug);
       link.textContent = item.eventName + " — " + rolConActividad(item.roleLabel, item.activityTitle);
       line.append(link, detalle(item));
       if (item.badgeSlug) {

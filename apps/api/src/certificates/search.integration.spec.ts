@@ -24,6 +24,8 @@ describe("public search", () => {
   it("returns every active certificate for an email or a normalized document", async () => {
     const eventIds: string[] = [];
     let adminId = "";
+    let profileId = "";
+    let classId = "";
     try {
       const admin = await prisma.adminUser.create({
         data: { osmId: BigInt(Date.now()), osmUsername: "search-spec", role: "admin" },
@@ -94,6 +96,46 @@ describe("public search", () => {
       assert.equal(withRevoked.items.some((item) => item.slug === shownRevoked.slug && item.status === "revoked"), true);
       assert.equal(withRevoked.items.some((item) => item.slug === erased.slug), false);
 
+      const osmId = BigInt(Date.now());
+      const profile = await prisma.osmProfile.create({
+        data: { osmId, osmUsername: `ada-${osmId}`, email: "ada@example.org", linkedAt: new Date() },
+      });
+      profileId = profile.id;
+      const badgeClass = await prisma.badgeClass.create({
+        data: {
+          code: `search-osm-${osmId}`,
+          type: "osm_activity",
+          name: "100 changesets",
+          description: "Actividad en OpenStreetMap.",
+          criteriaNarrative: "Al menos 100 changesets.",
+          externalSource: "manual_import",
+        },
+      });
+      classId = badgeClass.id;
+      const badge = await prisma.badgeAssertion.create({
+        data: {
+          badgeClassId: badgeClass.id,
+          osmProfileId: profile.id,
+          recipientName: `ada-${osmId}`,
+          recipientSalt: "salt",
+          slug: `osm${String(osmId).slice(-13)}`,
+          status: "issued",
+          issuedAt: new Date(),
+        },
+      });
+      const withBadge = await search.search({ kind: "email", email: "ADA@example.org" });
+      assert.equal(withBadge.items.some((item) => item.kind === "osm_badge" && item.slug === badge.slug), true);
+      await prisma.badgeAssertion.update({ where: { id: badge.id }, data: { status: "pending" } });
+      const pendingHidden = await search.search({ kind: "email", email: "ada@example.org" });
+      assert.equal(pendingHidden.items.some((item) => item.slug === badge.slug), false);
+      const byDocumentAgain = await search.search({
+        kind: "document",
+        countryCode: "CO",
+        docTypeCode: "CC",
+        docNumber: "1234567890",
+      });
+      assert.equal(byDocumentAgain.items.some((item) => item.kind === "osm_badge"), false);
+
       const missing = await search.search({ kind: "email", email: "nadie@example.org" });
       assert.deepEqual(missing, { message: "No encontramos credenciales con esos datos.", items: [] });
 
@@ -110,6 +152,13 @@ describe("public search", () => {
         await prisma.certificateTemplate.deleteMany({ where: { eventId } });
         await prisma.auditLog.deleteMany({ where: { entityId: eventId } });
         await prisma.event.delete({ where: { id: eventId } });
+      }
+      if (profileId) {
+        await prisma.badgeAssertion.deleteMany({ where: { osmProfileId: profileId } });
+        await prisma.osmProfile.delete({ where: { id: profileId } }).catch(() => undefined);
+      }
+      if (classId) {
+        await prisma.badgeClass.delete({ where: { id: classId } }).catch(() => undefined);
       }
       if (adminId) {
         await prisma.adminUser.delete({ where: { id: adminId } });
