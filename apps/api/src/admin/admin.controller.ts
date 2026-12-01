@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Inject, Param, Patch, Query, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Header, Inject, Param, Patch, Query, Req, StreamableFile, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { AdminGuard, type AdminRequest } from "../auth/admin.guard";
 import { AdminRoleGuard } from "../audit/admin-role.guard";
 import { validationFailed } from "../common/http";
+import { ContactConsentService } from "../privacy/contact-consent.service";
 import { SummaryService } from "./summary.service";
 import { UsersService, type UserPatch } from "./users.service";
 
@@ -28,6 +29,22 @@ export class SummaryController {
   @Get()
   counts() {
     return this.summary.counts();
+  }
+}
+
+@Controller("admin/contact-consents")
+@UseGuards(AdminGuard, AdminRoleGuard)
+export class ContactConsentController {
+  constructor(@Inject(ContactConsentService) private readonly consents: ContactConsentService) {}
+
+  @Get()
+  @Header("Content-Type", "text/csv; charset=utf-8")
+  async download(@Req() request: RequestWithIp): Promise<StreamableFile> {
+    const csv = await this.consents.exportCsv(request.adminUser!.id, request.ip ?? null);
+    return new StreamableFile(Buffer.from(csv), {
+      type: "text/csv; charset=utf-8",
+      disposition: 'attachment; filename="contactos-aceptados.csv"',
+    });
   }
 }
 

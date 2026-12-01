@@ -1,8 +1,9 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
 import { revokeEventRoleBadge } from "../badges/badge-sync";
+import { ContactConsentService } from "../privacy/contact-consent.service";
 import { redactAuditMetadata, scrubKnownValues } from "./participant-edit";
 
 @Injectable()
@@ -10,6 +11,7 @@ export class EraseService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(StorageService) private readonly storage: StorageService,
+    @Optional() @Inject(ContactConsentService) private readonly consents?: ContactConsentService,
   ) {}
 
   async erase(adminUserId: string, participantId: string, ipAddress: string | null): Promise<{ id: string }> {
@@ -57,6 +59,9 @@ export class EraseService {
           where: { certificateId: { in: certificateIds } },
           data: { recipientName: "" },
         });
+      }
+      if (this.consents) {
+        await this.consents.eraseEmail(tx, person.email);
       }
       await scrubParticipantAudit(tx, person, certificateIds);
       await tx.participant.update({

@@ -39,6 +39,9 @@ function UsersBody() {
     <>
       <h1>Usuarios del panel</h1>
       <p>La cuenta aparece cuando la persona entra por primera vez con OpenStreetMap.</p>
+      <p>
+        <a href="/api/v1/admin/contact-consents">Descargar quienes aceptaron contacto</a>
+      </p>
       <FormAlert error={error} />
       <FormSuccess message={success} />
       <table>
