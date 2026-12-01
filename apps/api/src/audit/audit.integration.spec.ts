@@ -61,6 +61,10 @@ describe("audit log", () => {
         },
       });
 
+      for (const action of ["badge_revoke", "participant_erase", "instance_legal_patch"] as const) {
+        assert.equal(parseAuditQuery({ action }).action, action);
+      }
+
       const listed = await audit.list(parseAuditQuery({ action: "participant_csv_import", from: "2026-01-01", to: "2026-06-01" }));
       const row = listed.items.find((item) => item.entityId === entityId);
       assert.ok(row);
