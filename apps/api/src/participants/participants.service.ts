@@ -17,7 +17,7 @@ import { EventAccess } from "../events/event-access";
 import { resolveCertificateTemplate, resolveVenueId } from "../events/event-rules";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
-import { ensureEventRoleBadge, markEventRoleBadgeIssued, revokeEventRoleBadge } from "../badges/badge-sync";
+import { ensureEventRoleBadge, revokeEventRoleBadge } from "../badges/badge-sync";
 import { planParticipantImport, type ImportIssue } from "./csv-import";
 import { normalizeDocument, type StoredDocument } from "./document-rules";
 import {
@@ -492,7 +492,6 @@ export class ParticipantsService {
           where: { id: certificate.id },
           data: { replacedById: created.id },
         });
-        await markEventRoleBadgeIssued(tx, created.id, when);
         occupied.push({ roleCode: certificate.roleCode, activityKey: activity.activityKey });
         await tx.auditLog.create({
           data: {

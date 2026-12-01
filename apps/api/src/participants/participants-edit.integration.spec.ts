@@ -221,7 +221,8 @@ describe("participant edit", () => {
       assert.equal(replacement.mode, original.mode);
       assert.notEqual(replacement.id, original.id);
       const badge = await prisma.badgeAssertion.findUniqueOrThrow({ where: { certificateId: replacement.id } });
-      assert.equal(badge.status, "issued");
+      assert.equal(badge.status, "pending");
+      assert.equal(badge.issuedAt, null);
       assert.equal(badge.recipientName, "Ana Quetamá");
       const page = await issue.metadata(original.slug, "Mozilla/5.0", undefined);
       assert.equal(page.status, "revoked");
