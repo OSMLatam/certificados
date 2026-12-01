@@ -1,13 +1,21 @@
 import { publicDocument, type PublicChrome } from "./public-chrome";
 import { HELP_MARKDOWN } from "./help-content";
 
-export function helpMain(publicBaseUrl: string): string {
+const BADGE_SECTION =
+  "En esa misma página está **Ver insignia**. Abre la insignia del certificado, en una dirección como `{{PUBLIC_BASE_URL}}/b/AbC123xyZ`. Allí, **Copiar enlace de la insignia** copia la dirección para pegarla en cualquier mochila de insignias.";
+
+export function helpMain(publicBaseUrl: string, badgesEnabled = true): string {
   const base = publicBaseUrl.replace(/\/$/, "");
-  return renderHelp(HELP_MARKDOWN.replaceAll("{{PUBLIC_BASE_URL}}", base));
+  const section = badgesEnabled ? BADGE_SECTION : "";
+  return renderHelp(HELP_MARKDOWN.replace("{{BADGE_SECTION}}", section).replaceAll("{{PUBLIC_BASE_URL}}", base));
 }
 
 export function helpPage(chrome: PublicChrome, publicBaseUrl: string): string {
-  return publicDocument({ title: `${chrome.siteName}: ayuda`, chrome, main: helpMain(publicBaseUrl) });
+  return publicDocument({
+    title: `${chrome.siteName}: ayuda`,
+    chrome,
+    main: helpMain(publicBaseUrl, chrome.badgesEnabled !== false),
+  });
 }
 
 function renderHelp(source: string): string {
@@ -46,7 +54,7 @@ function renderHelp(source: string): string {
 
 function inline(value: string): string {
   const parts: string[] = [];
-  const pattern = /\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*|`([^`]+)`/g;
+  const pattern = /\[([^\]]+)\]\(([^)]+)\)|(?<!\*)\*\*([^*]+)\*\*(?!\*)|`([^`]+)`/g;
   let last = 0;
   for (const match of value.matchAll(pattern)) {
     parts.push(escapeHtml(value.slice(last, match.index)));

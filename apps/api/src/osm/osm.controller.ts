@@ -20,6 +20,8 @@ import { PrismaService } from "../prisma/prisma.service";
 import { communityName } from "../privacy/contact-consent";
 import { mePage, osmSearchPage } from "./public-pages";
 import { assertTurnstile } from "./turnstile";
+import { OsmLatGuard } from "./osm-lat.guard";
+import { BadgesEnabledGuard } from "../badges/badges-enabled.guard";
 
 const classBody = z.object({
   code: z.string().trim().min(2).max(100),
@@ -51,7 +53,7 @@ type PublicRequest = { ip?: string; headers: { cookie?: string } };
 type HttpReply = { setHeader(name: string, value: string): void; redirect(status: number, url: string): void };
 
 @Controller("admin/osm-badges")
-@UseGuards(AdminGuard)
+@UseGuards(OsmLatGuard, BadgesEnabledGuard, AdminGuard)
 export class OsmBadgeAdminController {
   constructor(
     @Inject(OsmActivityService) private readonly activity: OsmActivityService,
@@ -116,6 +118,7 @@ export class OsmBadgeAdminController {
 }
 
 @Controller("public/badges")
+@UseGuards(OsmLatGuard, BadgesEnabledGuard)
 export class OsmPublicController {
   constructor(
     @Inject(ENV) private readonly env: AppEnv,
@@ -134,6 +137,7 @@ export class OsmPublicController {
 }
 
 @Controller("public/auth/osm")
+@UseGuards(OsmLatGuard)
 export class MapperAuthController {
   constructor(
     @Inject(ENV) private readonly env: AppEnv,
@@ -171,6 +175,7 @@ export class MapperAuthController {
 }
 
 @Controller("public/me")
+@UseGuards(OsmLatGuard)
 export class MeController {
   constructor(
     @Inject(ENV) private readonly env: AppEnv,
@@ -234,6 +239,7 @@ export class PrismaLookup {
 }
 
 @Controller()
+@UseGuards(OsmLatGuard)
 export class OsmPageController {
   constructor(
     @Inject(ENV) private readonly env: AppEnv,

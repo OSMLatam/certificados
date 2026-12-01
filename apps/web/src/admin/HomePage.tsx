@@ -15,12 +15,12 @@ type Summary = {
 export function HomePage() {
   return (
     <AdminShell title="Panel">
-      {() => <HomeBody />}
+      {(me) => <HomeBody badgesEnabled={me.badgesEnabled !== false} />}
     </AdminShell>
   );
 }
 
-function HomeBody() {
+function HomeBody({ badgesEnabled }: { badgesEnabled: boolean }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -39,7 +39,7 @@ function HomeBody() {
           <li>
             Certificados: {summary.certificates.pending} aún no generados, {summary.certificates.issued} válidos, {summary.certificates.failed} no generados
           </li>
-          {summary.badges ? (
+          {badgesEnabled && summary.badges ? (
             <li>
               Insignias: {summary.badges.pending} pendientes, {summary.badges.issued} emitidas, {summary.badges.revoked} revocadas
             </li>

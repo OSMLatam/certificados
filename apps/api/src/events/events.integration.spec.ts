@@ -213,8 +213,38 @@ describe("events, venues and participants", () => {
       audits.map((entry) => entry.action),
       ["event_status_change", "event_soft_delete"],
     );
+
+    const quietEvents = new EventsService(prisma, access, { ...env, BADGES_ENABLED: false });
+    const quietPeople = new ParticipantsService({ ...env, BADGES_ENABLED: false }, prisma, access);
+    await prisma.adminUser.create({
+      data: { osmId: BigInt(Date.now() + 7), osmUsername: "events-no-badges", role: "admin" },
+    });
+    const quietAdmin = await prisma.adminUser.findFirstOrThrow({ where: { osmUsername: "events-no-badges" } });
+    const quiet = await quietEvents.create(quietAdmin.id, {
+      name: "Sin insignias",
+      year: 2026,
+      startDate: "2026-11-22",
+      countryCode: "CO",
+      allowedRoles: ["asistente"],
+    });
+    createdEventIds.push(quiet.id);
+    assert.equal(await prisma.badgeClass.count({ where: { eventId: quiet.id } }), 0);
+    const quietTemplate = await prisma.certificateTemplate.create({
+      data: { eventId: quiet.id, roleCode: null, name: "General", layout: { layers: [] } },
+    });
+    await prisma.event.update({ where: { id: quiet.id }, data: { defaultTemplateId: quietTemplate.id, status: "active" } });
+    const quietPerson = await quietPeople.create(quiet.id, {
+      fullName: "Ada Lovelace",
+      email: "quiet@example.org",
+      roles: ["asistente"],
+    });
+    assert.equal(quietPerson.certificates[0]?.badgeSlug ?? null, null);
+    assert.equal(await prisma.badgeAssertion.count({ where: { certificate: { eventId: quiet.id } } }), 0);
+    assert.ok((await prisma.badgeAssertion.count({ where: { certificate: { eventId: draft.id } } })) >= 2);
     } finally {
       for (const eventId of createdEventIds) {
+        await prisma.badgeAssertion.deleteMany({ where: { certificate: { eventId } } });
+        await prisma.badgeClass.deleteMany({ where: { eventId } });
         await prisma.certificate.deleteMany({ where: { eventId } });
         await prisma.participant.deleteMany({ where: { eventId } });
         await prisma.venue.deleteMany({ where: { eventId } });
@@ -223,7 +253,7 @@ describe("events, venues and participants", () => {
         await prisma.auditLog.deleteMany({ where: { entityId: eventId } });
         await prisma.event.delete({ where: { id: eventId } });
       }
-      await prisma.adminUser.deleteMany({ where: { osmUsername: { in: ["events-spec", "events-editor"] } } });
+      await prisma.adminUser.deleteMany({ where: { osmUsername: { in: ["events-spec", "events-editor", "events-no-badges"] } } });
       await prisma.$disconnect();
     }
   });

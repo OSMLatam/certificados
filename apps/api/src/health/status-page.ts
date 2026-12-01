@@ -1,6 +1,7 @@
 import { publicDocument, type PublicChrome } from "../certificates/public-chrome";
 import type { CheckState, ReadyChecks } from "./ready-report";
 
+// Redis is not listed. A job that was never configured is omitted instead of shown as "No configurado".
 const LABELS: { key: keyof ReadyChecks | "web"; label: string }[] = [
   { key: "database", label: "Base de datos" },
   { key: "storage", label: "Almacenamiento" },
@@ -12,10 +13,12 @@ const LABELS: { key: keyof ReadyChecks | "web"; label: string }[] = [
 
 export function statusPage(chrome: PublicChrome, checks: ReadyChecks, checkedAt: Date): string {
   const when = new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeStyle: "short", timeZone: "America/Bogota" }).format(checkedAt);
-  const rows = LABELS.map((item) => {
-    const state: CheckState = item.key === "web" ? "up" : checks[item.key];
-    return `<li><span class="luz ${state}">${word(state)}</span> ${escape(item.label)}</li>`;
-  }).join("\n");
+  const rows = LABELS.filter((item) => item.key !== "osm_job" || checks.osm_job !== "not_configured")
+    .map((item) => {
+      const state: CheckState = item.key === "web" ? "up" : checks[item.key];
+      return `<li><span class="luz ${state}">${word(state)}</span> ${escape(item.label)}</li>`;
+    })
+    .join("\n");
   const main = `<h1>Estado del servicio</h1>
 <p>Última revisión: <time datetime="${checkedAt.toISOString()}">${escape(when)}</time> (hora de Bogotá).</p>
 <ul class="estado">

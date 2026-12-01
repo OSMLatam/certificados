@@ -55,7 +55,13 @@ export class AuthController {
     if (!user) {
       throw new UnauthorizedException();
     }
-    return { ...user, contactEmail: this.env.PRIVACY_CONTACT_EMAIL, instance: this.env.INSTANCE, mailConfigured: smtpReady(this.env) };
+    return {
+      ...user,
+      contactEmail: this.env.PRIVACY_CONTACT_EMAIL,
+      instance: this.env.INSTANCE,
+      mailConfigured: smtpReady(this.env),
+      badgesEnabled: this.env.BADGES_ENABLED,
+    };
   }
 
   @Post("logout")

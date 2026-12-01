@@ -86,7 +86,9 @@ export class EventsService {
       data: this.eventData(adminUserId, body, status),
       include: { _count: { select: { venues: true, participants: true } } },
     });
-    await syncEventRoleClasses(this.prisma, { id: event.id, name: event.name, allowedRoles: body.allowedRoles });
+    if (this.env?.BADGES_ENABLED !== false) {
+      await syncEventRoleClasses(this.prisma, { id: event.id, name: event.name, allowedRoles: body.allowedRoles });
+    }
     return this.toEvent(event);
   }
 
@@ -160,11 +162,13 @@ export class EventsService {
           },
         });
       }
-      await syncEventRoleClasses(tx, {
-        id: updated.id,
-        name: updated.name,
-        allowedRoles: body.allowedRoles ?? readRoleCodes(updated.allowedRoles),
-      });
+      if (this.env?.BADGES_ENABLED !== false) {
+        await syncEventRoleClasses(tx, {
+          id: updated.id,
+          name: updated.name,
+          allowedRoles: body.allowedRoles ?? readRoleCodes(updated.allowedRoles),
+        });
+      }
       return updated;
     });
     return this.toEvent(event);

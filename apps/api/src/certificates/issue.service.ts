@@ -218,7 +218,9 @@ export class IssueService {
             if (!current.storedFileId) {
               throw new Error("PREGENERATED_FILE_MISSING");
             }
-            await ensureEventRoleBadge(tx, id);
+            if (this.env.BADGES_ENABLED) {
+              await ensureEventRoleBadge(tx, id);
+            }
             const issued = await tx.certificate.update({
               where: { id },
               data: {
@@ -240,7 +242,9 @@ export class IssueService {
           const checksum = createHash("sha256").update(pdf).digest("hex");
           const storageKey = `certs/${current.id}/${checksum}.pdf`;
           await this.storage.put(storageKey, pdf, "application/pdf");
-          await ensureEventRoleBadge(tx, id);
+          if (this.env.BADGES_ENABLED) {
+            await ensureEventRoleBadge(tx, id);
+          }
           try {
             const file = await tx.storedFile.create({
               data: {
@@ -377,7 +381,7 @@ export class IssueService {
       checksumSha256: issued ? certificate.storedFile?.checksumSha256.trim() ?? null : null,
       documentMasked: revoked ? null : maskDocument(certificate.participant.docTypeCode, certificate.participant.docNumber),
       permalink: this.permalink(certificate.slug),
-      badgeSlug: certificate.badgeAssertion?.slug ?? null,
+      badgeSlug: this.env.BADGES_ENABLED ? certificate.badgeAssertion?.slug ?? null : null,
       replacedBySlug: replacement,
       replacedByPermalink: replacement ? this.permalink(replacement) : null,
       legal: issued && !revoked ? publicLegal(certificate.legalSnapshot) : null,

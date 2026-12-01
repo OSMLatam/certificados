@@ -86,14 +86,15 @@ export class SearchService {
               activityTitle: shownActivity(certificate.activityTitle, person.activityTitle),
               eventDate: formatDateOnly(when),
               venueName: revoked ? null : certificate.venue?.name ?? null,
-              badgeSlug: certificate.badgeAssertion?.slug ?? null,
+              badgeSlug: this.env.BADGES_ENABLED ? certificate.badgeAssertion?.slug ?? null : null,
               replacedBySlug: revoked ? certificate.replacedBy?.slug ?? null : null,
               kind: "certificate" as const,
             } satisfies SearchItem,
           };
         }),
       )
-    const osmItems = query.kind === "email" ? await this.linkedOsmBadges(normalizeEmail(query.email)) : [];
+    const osmItems =
+      this.env.BADGES_ENABLED && query.kind === "email" ? await this.linkedOsmBadges(normalizeEmail(query.email)) : [];
     const items = [...certificateItems, ...osmItems]
       .sort((left, right) => right.sort - left.sort || left.item.roleLabel.localeCompare(right.item.roleLabel, "es"))
       .map((entry) => entry.item);

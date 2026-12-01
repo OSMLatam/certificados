@@ -5,7 +5,7 @@ export function BadgesPage() {
   return (
     <AdminShell title="Insignias">
       {(me) =>
-        me.role === "admin" ? (
+        me.role === "admin" && me.badgesEnabled !== false ? (
           <>
             <h1>Insignias</h1>
             <p>Esta imagen se usa cuando un evento o una clase no tienen una propia.</p>

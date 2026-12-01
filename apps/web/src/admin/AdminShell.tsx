@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type Me } from "./api";
 import { accessMessage } from "./access-message";
+import { BrandHeader } from "./site";
 
 export function AdminShell({ title, children }: { title: string; children: (me: Me) => ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
@@ -23,6 +24,7 @@ export function AdminShell({ title, children }: { title: string; children: (me: 
       <a className="skip" href="#contenido">
         Saltar al contenido
       </a>
+      <BrandHeader />
       <div className="admin">
         <header className="admin-bar">
           <p>{me ? me.osmUsername : "Panel"}</p>
@@ -36,7 +38,7 @@ export function AdminShell({ title, children }: { title: string; children: (me: 
               <a href="/admin">Inicio</a>
               <a href="/admin/events">Eventos</a>
               <a href="/admin/participants">Buscar participantes</a>
-              {me?.role === "admin" ? <a href="/admin/badges">Insignias</a> : null}
+              {me?.role === "admin" && me.badgesEnabled !== false ? <a href="/admin/badges">Insignias</a> : null}
               {me?.instance === "osm_lat" ? <a href="/admin/osm">Actividad OSM</a> : null}
               {me?.role === "admin" ? <a href="/admin/users">Usuarios</a> : null}
               {me?.role === "admin" ? <a href="/admin/audit">Auditoría</a> : null}

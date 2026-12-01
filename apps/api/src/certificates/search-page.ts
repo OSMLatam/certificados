@@ -2,9 +2,10 @@ import { turnstileWidget } from "../osm/turnstile";
 import { countryOptionLabel, type IdentityCountry } from "./identity-catalog";
 import { publicDocument, type PublicChrome } from "./public-chrome";
 
-function searchScript(catalogJson: string): string {
+function searchScript(catalogJson: string, showBadges: boolean): string {
   return `
 const identityCatalog = ${catalogJson};
+const showBadges = ${JSON.stringify(showBadges)};
 const form = document.getElementById("buscar");
 const estado = document.getElementById("estado");
 const lista = document.getElementById("resultados");
@@ -194,12 +195,13 @@ form.addEventListener("submit", (event) => {
     estado.setAttribute("role", "status");
     estado.textContent = payload.items.length === 1 ? "1 resultado." : payload.items.length + " resultados.";
     for (const item of payload.items) {
+      if (!showBadges && item.kind === "osm_badge") continue;
       const line = document.createElement("li");
       const link = document.createElement("a");
-      link.href = (item.kind === "osm_badge" ? "/b/" : "/c/") + encodeURIComponent(item.slug);
+      link.href = (showBadges && item.kind === "osm_badge" ? "/b/" : "/c/") + encodeURIComponent(item.slug);
       link.textContent = item.eventName + " — " + rolConActividad(item.roleLabel, item.activityTitle);
       line.append(link, detalle(item));
-      if (item.badgeSlug) {
+      if (showBadges && item.badgeSlug) {
         const badge = document.createElement("div");
         const badgeLink = document.createElement("a");
         badgeLink.href = "/b/" + encodeURIComponent(item.badgeSlug);
@@ -268,7 +270,7 @@ export function searchPage(chrome: PublicChrome, siteKey = "", countries: Identi
     title: `${chrome.siteName}: buscar certificados`,
     chrome,
     main,
-    script: searchScript(catalogJson),
+    script: searchScript(catalogJson, chrome.badgesEnabled !== false),
     head: widget.script,
   });
 }

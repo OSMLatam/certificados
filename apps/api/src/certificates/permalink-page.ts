@@ -9,6 +9,7 @@ export function permalinkPage(slug: string, chrome: PublicChrome, contactEmail: 
   const script = `
 const slug = ${JSON.stringify(slug)};
 const contactEmail = ${JSON.stringify(contactEmail)};
+const showBadges = ${JSON.stringify(chrome.badgesEnabled !== false)};
 const root = document.getElementById("contenido");
 const estado = document.getElementById("estado");
 const etiquetas = { pending: "Aún no generado", issued: "Válido", failed: "No generado", revoked: "Revocado" };
@@ -44,7 +45,7 @@ fetch("/api/v1/public/certificates/" + encodeURIComponent(slug))
     const data = await response.json();
     estado.textContent = "Estado: " + (etiquetas[data.status] || data.status);
     function insignia(payload) {
-      if (!payload.badgeSlug) return;
+      if (!showBadges || !payload.badgeSlug) return;
       const line = document.createElement("p");
       const anchor = document.createElement("a");
       anchor.href = "/b/" + encodeURIComponent(payload.badgeSlug);

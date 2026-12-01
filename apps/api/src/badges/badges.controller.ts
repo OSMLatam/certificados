@@ -16,6 +16,7 @@ import { instanceBadgeSvg, instanceSharePng } from "./instance-badge-files";
 import { readLimitedStream } from "../templates/image-file";
 import { revokeBadgeOnly } from "./badge-sync";
 import { assertionJson, classJson, issuerJson, publicBadge, revocationsJson, verifyBadge, verifyCertificate } from "./badge-documents";
+import { BadgesEnabledGuard } from "./badges-enabled.guard";
 
 type RequestWithIp = AdminRequest & { ip?: string };
 
@@ -26,6 +27,7 @@ function stripJson(id: string): string {
 }
 
 @Controller("badges")
+@UseGuards(BadgesEnabledGuard)
 export class BadgeDocumentController {
   private readonly defaultSvg: string;
   private readonly sharePng: Buffer;
@@ -101,7 +103,7 @@ export class BadgeDocumentController {
 }
 
 @Controller("b")
-@UseGuards(PermalinkThrottleGuard)
+@UseGuards(PermalinkThrottleGuard, BadgesEnabledGuard)
 export class BadgePageController {
   constructor(
     @Inject(ENV) private readonly env: AppEnv,
@@ -127,7 +129,7 @@ export class BadgePageController {
 }
 
 @Controller("public/badges")
-@UseGuards(PermalinkThrottleGuard)
+@UseGuards(PermalinkThrottleGuard, BadgesEnabledGuard)
 export class PublicBadgeController {
   constructor(
     @Inject(ENV) private readonly env: AppEnv,
@@ -165,6 +167,7 @@ export class VerifyController {
   }
 
   @Get("b/:slug")
+  @UseGuards(BadgesEnabledGuard)
   async badge(@Param("slug") slug: string) {
     const result = await verifyBadge(this.prisma, this.env.PUBLIC_BASE_URL, slug);
     if (!result) {
@@ -175,7 +178,7 @@ export class VerifyController {
 }
 
 @Controller("admin/badges")
-@UseGuards(AdminGuard, AdminRoleGuard)
+@UseGuards(BadgesEnabledGuard, AdminGuard, AdminRoleGuard)
 export class BadgeAdminController {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
@@ -205,7 +208,7 @@ export class BadgeAdminController {
 }
 
 @Controller("admin")
-@UseGuards(AdminGuard)
+@UseGuards(BadgesEnabledGuard, AdminGuard)
 export class BadgeImageController {
   constructor(@Inject(BadgeImageService) private readonly images: BadgeImageService) {}
 

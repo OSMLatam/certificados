@@ -21,7 +21,7 @@ La página muestra tu nombre, el evento, tu rol, la fecha y tu documento **enmas
 
 La primera vez que se abre el enlace, el certificado se genera; puede tardar unos segundos.
 
-En esa misma página está **Ver insignia**. Abre la insignia del certificado, en una dirección como \`{{PUBLIC_BASE_URL}}/b/AbC123xyZ\`. Allí, **Copiar enlace de la insignia** copia la dirección para pegarla en cualquier mochila de insignias.
+{{BADGE_SECTION}}
 
 ## ¿Cómo se comprueba que un certificado es auténtico?
 - Abre su enlace o escanea el código QR del PDF, y **mira que la dirección sea la de este sitio**. Un certificado es válido si su página aquí dice «Estado: Válido».

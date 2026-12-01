@@ -23,5 +23,17 @@ describe("help page", () => {
     assert.match(html, /<a href="\/help">Ayuda<\/a>/);
     assert.match(html, /Saltar al contenido/);
     assert.equal(html.includes("<script"), false);
+    assert.match(html, /<strong>No muestra tu correo\.<\/strong>/);
+    assert.equal(html.includes("correo.**"), false);
+    assert.match(html, /Ver insignia/);
+    assert.match(html, /href="\/osm"/);
+  });
+
+  it("drops badges, OSM and Mi cuenta when this instance does not publish them", () => {
+    const html = helpPage({ ...chrome, badgesEnabled: false, osmPublic: false, footerText: "AC3", orgUrl: "https://www.ac3.org.co" }, "https://certificados.ac3.org.co");
+    assert.equal(html.includes("Ver insignia"), false);
+    assert.equal(html.includes('href="/osm"'), false);
+    assert.equal(html.includes('href="/me"'), false);
+    assert.match(html, /href="https:\/\/www\.ac3\.org\.co">AC3<\/a>/);
   });
 });

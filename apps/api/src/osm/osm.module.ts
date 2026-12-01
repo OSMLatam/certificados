@@ -8,10 +8,12 @@ import { MapperService } from "./mapper.service";
 import { OsmActivityService } from "./osm-activity.service";
 import { OsmApiClient } from "./osm-api";
 import { OsmJobQueue } from "./osm-queue";
+import { OsmLatGuard } from "./osm-lat.guard";
+import { BadgesEnabledGuard } from "../badges/badges-enabled.guard";
 
 @Module({
   imports: [AuthModule],
   controllers: [OsmBadgeAdminController, OsmPublicController, MapperAuthController, MeController, OsmPageController],
-  providers: [OsmActivityService, OsmApiClient, MapperService, OutboundMail, OsmJobQueue, PrismaLookup, SearchThrottleGuard, ConfirmThrottleGuard],
+  providers: [OsmActivityService, OsmApiClient, MapperService, OutboundMail, OsmJobQueue, PrismaLookup, SearchThrottleGuard, ConfirmThrottleGuard, OsmLatGuard, BadgesEnabledGuard],
 })
 export class OsmModule {}

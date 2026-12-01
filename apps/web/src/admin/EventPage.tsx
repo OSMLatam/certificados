@@ -68,6 +68,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           actorRole={me.role}
           canErase={me.role === "admin"}
           mailConfigured={me.mailConfigured === true}
+          badgesEnabled={me.badgesEnabled !== false}
         />
       )}
     </AdminShell>
@@ -80,12 +81,14 @@ function EventBody({
   actorRole,
   canErase,
   mailConfigured,
+  badgesEnabled,
 }: {
   eventId: string;
   actorId: string;
   actorRole: "admin" | "editor" | null;
   canErase: boolean;
   mailConfigured: boolean;
+  badgesEnabled: boolean;
 }) {
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [people, setPeople] = useState<Participant[]>([]);
@@ -181,14 +184,18 @@ function EventBody({
           {event.status === "draft" && !event.pregeneratedOnly && !event.defaultTemplateId ? (
             <p>Para activarlo hace falta una plantilla predeterminada.</p>
           ) : null}
-          <h2>Imagen de la insignia</h2>
-          <BadgeImageForm
-            endpoint={`/api/v1/admin/events/${eventId}/badge-image`}
-            inputId="event-badge-file"
-            uploadLabel="Subir"
-            clearLabel="Quitar"
-            emptyNote="Se usa la imagen de la instancia"
-          />
+          {badgesEnabled ? (
+            <>
+              <h2>Imagen de la insignia</h2>
+              <BadgeImageForm
+                endpoint={`/api/v1/admin/events/${eventId}/badge-image`}
+                inputId="event-badge-file"
+                uploadLabel="Subir"
+                clearLabel="Quitar"
+                emptyNote="Se usa la imagen de la instancia"
+              />
+            </>
+          ) : null}
         </>
       ) : null}
       {event ? (
@@ -246,7 +253,7 @@ function EventBody({
                     : ""}
                   {certificate.issueAttempts > 0 ? ` · ${certificate.issueAttempts} intentos` : ""} ·{" "}
                   <a href={`/c/${certificate.slug}`}>/c/{certificate.slug}</a>
-                  {certificate.badgeSlug ? (
+                  {badgesEnabled && certificate.badgeSlug ? (
                     <>
                       {" · "}
                       <a href={`/b/${certificate.badgeSlug}`}>/b/{certificate.badgeSlug}</a>

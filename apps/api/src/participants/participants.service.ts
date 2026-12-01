@@ -192,6 +192,7 @@ export class ParticipantsService {
           venueId: certificate.venueId,
           activityTitle: certificate.activityTitle,
           activityKey: certificate.activityKey,
+          badgesEnabled: this.env.BADGES_ENABLED,
         });
       }
       if (person.existingId && person.completedFields.length > 0 && audit) {
@@ -272,6 +273,7 @@ export class ParticipantsService {
             venueId: certificate.venueId,
             activityTitle: certificate.activityTitle,
             activityKey: certificate.activityKey,
+            badgesEnabled: this.env.BADGES_ENABLED,
           });
           certificates += 1;
         }
@@ -506,6 +508,7 @@ export class ParticipantsService {
           venueId: certificate.venueId,
           activityTitle: activity.activityTitle,
           activityKey: activity.activityKey,
+          badgesEnabled: this.env.BADGES_ENABLED,
         });
         await tx.certificate.update({
           where: { id: certificate.id },
@@ -705,6 +708,7 @@ async function createCertificate(
     venueId: string | null;
     activityTitle: string | null;
     activityKey: string;
+    badgesEnabled: boolean;
   },
 ): Promise<{ id: string; slug: string }> {
   for (let attempt = 0; attempt < SLUG_GENERATION_ATTEMPTS; attempt += 1) {
@@ -723,7 +727,9 @@ async function createCertificate(
           activityKey: input.activityKey,
         },
       });
-      await ensureEventRoleBadge(tx, created.id);
+      if (input.badgesEnabled) {
+        await ensureEventRoleBadge(tx, created.id);
+      }
       return { id: created.id, slug: created.slug };
     } catch (error) {
       if (!isSlugCollision(error) || attempt === SLUG_GENERATION_ATTEMPTS - 1) {

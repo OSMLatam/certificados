@@ -39,4 +39,15 @@ describe("status page", () => {
     assert.equal(html.includes("mail."), false);
     assert.equal(html.includes("Error"), false);
   });
+
+  it("omits a job that was never configured, and does not list Redis", () => {
+    const html = statusPage(
+      chrome,
+      { ...checks, osm_job: "not_configured", redis: "not_configured", smtp: "up" },
+      new Date("2026-12-01T02:00:00Z"),
+    );
+    assert.equal(html.includes("Trabajos programados"), false);
+    assert.equal(html.includes("Redis"), false);
+    assert.equal(html.includes("No configurado"), false);
+  });
 });

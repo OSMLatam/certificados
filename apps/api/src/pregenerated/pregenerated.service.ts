@@ -190,6 +190,7 @@ export class PregeneratedService {
             storedFileId: record.id,
             activityTitle: file.activityTitle,
             activityKey: file.activityKey,
+            badgesEnabled: this.env.BADGES_ENABLED,
           });
         }
         await tx.auditLog.create({
@@ -376,6 +377,7 @@ async function createPendingCertificate(
     storedFileId: string;
     activityTitle: string | null;
     activityKey: string;
+    badgesEnabled: boolean;
   },
 ): Promise<void> {
   for (let attempt = 0; attempt < SLUG_GENERATION_ATTEMPTS; attempt += 1) {
@@ -395,7 +397,9 @@ async function createPendingCertificate(
           activityKey: input.activityKey,
         },
       });
-      await ensureEventRoleBadge(tx, created.id);
+      if (input.badgesEnabled) {
+        await ensureEventRoleBadge(tx, created.id);
+      }
       return;
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002" || !String(error.meta?.target ?? "").includes("slug")) {
