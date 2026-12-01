@@ -1,7 +1,9 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
 import { revokeEventRoleBadge } from "../badges/badge-sync";
+import { redactAuditMetadata, scrubKnownValues } from "./participant-edit";
 
 @Injectable()
 export class EraseService {
@@ -46,6 +48,7 @@ export class EraseService {
           });
         }
       }
+      await scrubParticipantAudit(tx, person, certificateIds);
       await tx.participant.update({
         where: { id: person.id },
         data: {
@@ -78,5 +81,28 @@ export class EraseService {
       await this.storage.delete(key).catch(() => undefined);
     }
     return { id: participantId };
+  }
+}
+
+async function scrubParticipantAudit(
+  tx: Prisma.TransactionClient,
+  person: { id: string; fullName: string; email: string | null; docNumber: string | null },
+  certificateIds: string[],
+): Promise<void> {
+  const secrets = { fullName: person.fullName, email: person.email, docNumber: person.docNumber };
+  const rows = await tx.auditLog.findMany({
+    where: {
+      OR: [
+        { entityType: "participant", entityId: person.id },
+        ...(certificateIds.length > 0 ? [{ entityType: "certificate" as const, entityId: { in: certificateIds } }] : []),
+      ],
+    },
+  });
+  for (const row of rows) {
+    const redacted = scrubKnownValues(redactAuditMetadata(row.metadata), secrets);
+    await tx.auditLog.update({
+      where: { id: row.id },
+      data: { metadata: redacted as Prisma.InputJsonValue },
+    });
   }
 }

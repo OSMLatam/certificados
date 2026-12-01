@@ -10,6 +10,7 @@ import { StorageService } from "../storage/storage.service";
 import { PdfService } from "../pdf/pdf.service";
 import { EventAccess } from "../events/event-access";
 import { EventsService } from "../events/events.service";
+import { EraseService } from "./erase.service";
 import { ParticipantsService } from "./participants.service";
 import { IssueService } from "../certificates/issue.service";
 import { SearchService } from "../certificates/search.service";
@@ -24,6 +25,7 @@ describe("participant edit", () => {
   const deletedKeys: string[] = [];
   const storage = { delete: async (key: string) => { deletedKeys.push(key); } } as StorageService;
   const participants = new ParticipantsService(env, prisma, access, storage);
+  const erase = new EraseService(prisma, storage);
   const issue = new IssueService(env, prisma, new StorageService(env), new PdfService(env));
   const search = new SearchService(env, prisma);
   const eventIds: string[] = [];
@@ -40,7 +42,7 @@ describe("participant edit", () => {
     await prisma.$disconnect();
   });
 
-  it("corrects a name, audits the previous and next value, and drops a pregenerated file", async () => {
+  it("corrects a name, audits changed fields without personal data, and drops a pregenerated file", async () => {
     deletedKeys.length = 0;
     const admin = await adminUser(prisma, adminIds, "edit-admin");
     const eventId = await readyEvent(events, prisma, admin.id, eventIds);
@@ -69,7 +71,10 @@ describe("participant edit", () => {
         person.id,
         {
           fullName: "Ana Quetamá",
-          email: `ana-${admin.osmId}@example.org`,
+          email: `otra-${admin.osmId}@example.org`,
+          countryCode: "CO",
+          docTypeCode: "CC",
+          docNumber: "1234567890",
           activityTitle: "Mapatón",
         },
         { adminUserId: admin.id, ipAddress: "127.0.0.1" },
@@ -91,8 +96,41 @@ describe("participant edit", () => {
       });
       assert.equal(audit?.adminUserId, admin.id);
       assert.ok(audit?.createdAt instanceof Date);
-      const changes = (audit?.metadata as { changes?: { field: string; before: string | null; after: string | null }[] }).changes ?? [];
-      assert.deepEqual(changes, [{ field: "fullName", before: "Ana Quetama", after: "Ana Quetamá" }]);
+      const changes = (audit?.metadata as { changes?: { field: string; before?: string | null; after?: string | null }[] }).changes ?? [];
+      assert.deepEqual(changes, [
+        { field: "fullName" },
+        { field: "email", before: "a**@example.org", after: "o**@example.org" },
+        { field: "countryCode" },
+        { field: "docTypeCode" },
+        { field: "docNumber", before: null, after: "***7890" },
+      ]);
+      const dumped = JSON.stringify(audit?.metadata);
+      assert.equal(dumped.includes("Quetama"), false);
+      assert.equal(dumped.includes(`ana-${admin.osmId}`), false);
+      assert.equal(dumped.includes("1234567890"), false);
+
+      await prisma.auditLog.create({
+        data: {
+          adminUserId: admin.id,
+          action: "participant_update",
+          entityType: "participant",
+          entityId: person.id,
+          metadata: {
+            changes: [
+              { field: "fullName", before: "Ana Quetama", after: "Ana Quetamá" },
+              { field: "email", before: `ana-${admin.osmId}@example.org`, after: `otra-${admin.osmId}@example.org` },
+              { field: "docNumber", before: null, after: "1234567890" },
+            ],
+          },
+        },
+      });
+      await erase.erase(admin.id, person.id, "127.0.0.1");
+      const logs = await prisma.auditLog.findMany({ where: { entityId: person.id } });
+      const afterErase = JSON.stringify(logs);
+      assert.equal(afterErase.includes("Quetama"), false);
+      assert.equal(afterErase.includes(`ana-${admin.osmId}`), false);
+      assert.equal(afterErase.includes(`otra-${admin.osmId}`), false);
+      assert.equal(afterErase.includes("1234567890"), false);
     } finally {
       await removeEvent(prisma, eventId);
     }

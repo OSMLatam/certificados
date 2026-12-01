@@ -21,6 +21,107 @@ export function participantFieldChanges(before: ParticipantSnapshot, after: Part
   });
 }
 
+export type AuditFieldChange = {
+  field: ParticipantField | string;
+  before?: string | null;
+  after?: string | null;
+};
+
+/** Audit metadata names the fields. Email and document keep only a masked value. */
+export function auditChangeMetadata(changes: FieldChange[]): { changes: AuditFieldChange[] } {
+  return { changes: changes.map((change) => maskAuditChange(change.field, change.before, change.after)) };
+}
+
+export function redactAuditMetadata(metadata: unknown): Record<string, unknown> {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
+    return {};
+  }
+  const record = { ...(metadata as Record<string, unknown>) };
+  for (const key of ["before", "after", "fullName", "full_name", "email", "docNumber", "doc_number"]) {
+    delete record[key];
+  }
+  if (Array.isArray(record.changes)) {
+    record.changes = record.changes.map((item) => redactStoredChange(item));
+  }
+  return record;
+}
+
+export function scrubKnownValues(
+  value: unknown,
+  secrets: { fullName: string; email: string | null; docNumber: string | null },
+): unknown {
+  if (typeof value === "string") {
+    return replaceSecrets(value, secrets);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => scrubKnownValues(item, secrets));
+  }
+  if (value && typeof value === "object") {
+    const next: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      next[key] = scrubKnownValues(item, secrets);
+    }
+    return next;
+  }
+  return value;
+}
+
+export function maskAuditEmail(email: string | null): string | null {
+  if (!email) {
+    return null;
+  }
+  const at = email.indexOf("@");
+  if (at <= 0) {
+    return "***";
+  }
+  return `${email.slice(0, 1)}**@${email.slice(at + 1)}`;
+}
+
+export function maskAuditDocument(doc: string | null): string | null {
+  if (!doc) {
+    return null;
+  }
+  return `***${doc.slice(-4)}`;
+}
+
+function maskAuditChange(field: string, before: string | null, after: string | null): AuditFieldChange {
+  if (field === "email") {
+    return { field, before: maskAuditEmail(before), after: maskAuditEmail(after) };
+  }
+  if (field === "docNumber" || field === "document") {
+    return { field, before: maskAuditDocument(before), after: maskAuditDocument(after) };
+  }
+  return { field };
+}
+
+function redactStoredChange(item: unknown): AuditFieldChange {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    return { field: "" };
+  }
+  const change = item as { field?: unknown; before?: unknown; after?: unknown };
+  const field = typeof change.field === "string" ? change.field : "";
+  const before = typeof change.before === "string" ? change.before : change.before === null ? null : null;
+  const after = typeof change.after === "string" ? change.after : change.after === null ? null : null;
+  if (field === "email" || field === "docNumber" || field === "document") {
+    return maskAuditChange(field, before, after);
+  }
+  return { field };
+}
+
+function replaceSecrets(value: string, secrets: { fullName: string; email: string | null; docNumber: string | null }): string {
+  let next = value;
+  if (secrets.email) {
+    next = next.split(secrets.email).join(maskAuditEmail(secrets.email) ?? "***");
+  }
+  if (secrets.docNumber) {
+    next = next.split(secrets.docNumber).join(maskAuditDocument(secrets.docNumber) ?? "***");
+  }
+  if (secrets.fullName) {
+    next = next.split(secrets.fullName).join("Titular suprimido");
+  }
+  return next;
+}
+
 /** Email is not printed on the certificate. Any other change makes a stored PDF stale. */
 export function printableParticipantChange(changes: FieldChange[]): boolean {
   return changes.some((change) => change.field !== "email");

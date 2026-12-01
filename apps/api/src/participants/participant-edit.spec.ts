@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   activityRetargetCollides,
+  auditChangeMetadata,
   certificatesRetargeted,
   participantFieldChanges,
   printableParticipantChange,
+  redactAuditMetadata,
   replacementActivity,
+  scrubKnownValues,
   type ParticipantSnapshot,
 } from "./participant-edit";
 
@@ -25,6 +28,31 @@ describe("participant field changes", () => {
       { field: "fullName", before: "Ana Quetama", after: "Ana Quetamá" },
       { field: "email", before: "ana@example.org", after: "ana.q@example.org" },
     ]);
+  });
+
+  it("keeps email and document masked in the audit metadata", () => {
+    const changes = participantFieldChanges(before, {
+      ...before,
+      fullName: "Ana Quetamá",
+      email: "ana.q@example.org",
+      docNumber: "999988887777",
+    });
+    assert.deepEqual(auditChangeMetadata(changes), {
+      changes: [
+        { field: "fullName" },
+        { field: "email", before: "a**@example.org", after: "a**@example.org" },
+        { field: "docNumber", before: "***7890", after: "***7777" },
+      ],
+    });
+    const legacy = redactAuditMetadata({
+      note: "Ana Quetama ana@example.org 1234567890",
+      changes: [{ field: "fullName", before: "Ana Quetama", after: "Ana Quetamá" }, { field: "email", before: "ana@example.org", after: "ana.q@example.org" }],
+    });
+    const scrubbed = scrubKnownValues(legacy, { fullName: "Ana Quetama", email: "ana@example.org", docNumber: "1234567890" });
+    const dumped = JSON.stringify(scrubbed);
+    assert.equal(dumped.includes("Ana Quetama"), false);
+    assert.equal(dumped.includes("ana@example.org"), false);
+    assert.equal(dumped.includes("1234567890"), false);
   });
 
   it("treats an email-only change as invisible on the certificate", () => {

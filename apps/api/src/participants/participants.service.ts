@@ -22,6 +22,7 @@ import { planParticipantImport, type ImportIssue } from "./csv-import";
 import { normalizeDocument, type StoredDocument } from "./document-rules";
 import {
   activityRetargetCollides,
+  auditChangeMetadata,
   certificatesRetargeted,
   participantFieldChanges,
   printableParticipantChange,
@@ -424,7 +425,7 @@ export class ParticipantsService {
             entityType: "participant",
             entityId: current.id,
             ipAddress: audit.ipAddress,
-            metadata: { changes },
+            metadata: auditChangeMetadata(changes),
           },
         });
         return tx.participant.findUniqueOrThrow({
