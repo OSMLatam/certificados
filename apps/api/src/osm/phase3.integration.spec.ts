@@ -165,6 +165,28 @@ describe("phase 3 osm activity", () => {
         () => links.send(admin.id, certificate.id, null, mail),
         (error: unknown) => error instanceof HttpException && error.getStatus() === 429,
       );
+      await prisma.auditLog.deleteMany({ where: { action: "certificate_send_link", entityId: certificate.id } });
+      await prisma.event.update({ where: { id: eventId }, data: { mailFromName: null, mailFromAddress: "sotmcol@osm.lat" } });
+      await links.send(admin.id, certificate.id, null, mail);
+      assert.match(sent.at(-1)?.from ?? "", /State of the Map Latam <sotmcol@osm.lat>/);
+      await prisma.auditLog.deleteMany({ where: { action: "certificate_send_link", entityId: certificate.id } });
+      await prisma.event.update({ where: { id: eventId }, data: { mailFromAddress: "hola@gmail.com" } });
+      const beforeRejected = sent.length;
+      await assert.rejects(
+        () => links.send(admin.id, certificate.id, null, mail),
+        (error: unknown) => JSON.stringify(error).includes("no está permitido"),
+      );
+      assert.equal(sent.length, beforeRejected);
+      await prisma.event.update({
+        where: { id: eventId },
+        data: { mailFromName: "SotM Colombia", mailFromAddress: "sotmcol@osm.lat" },
+      });
+      const parallel = await Promise.allSettled([
+        links.send(admin.id, certificate.id, null, mail),
+        links.send(admin.id, certificate.id, null, mail),
+      ]);
+      assert.equal(parallel.filter((result) => result.status === "fulfilled").length, 1);
+      assert.equal(parallel.filter((result) => result.status === "rejected").length, 1);
 
       const token = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "");
       const profile = await prisma.osmProfile.findUniqueOrThrow({ where: { osmId: BigInt(linkedId) } });

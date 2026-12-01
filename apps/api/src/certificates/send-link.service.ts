@@ -3,7 +3,7 @@ import { AdminGuard, type AdminRequest } from "../auth/admin.guard";
 import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
 import { validationFailed } from "../common/http";
-import { formatMailbox, instanceMailbox, smtpReady, type Mailbox } from "../mail/mail-address";
+import { domainAllowed, formatMailbox, instanceMailbox, isEmailAddress, rejectedDomainMessage, smtpReady, type Mailbox } from "../mail/mail-address";
 import { OutboundMail, type MailSender } from "../mail/outbound-mail";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -37,47 +37,67 @@ export class SendLinkService {
     if (certificate.status === "revoked") {
       throw validationFailed([{ field: "status", message: "El certificado está revocado." }]);
     }
-    const sinceCertificate = new Date(Date.now() - PER_CERTIFICATE_MS);
-    const recent = await this.prisma.auditLog.count({
-      where: { action: "certificate_send_link", entityId: certificate.id, createdAt: { gte: sinceCertificate } },
-    });
-    if (recent > 0) {
-      throw new HttpException(
-        { statusCode: 429, error: "Too Many Requests", message: "Ese enlace ya se envió hace menos de 15 minutos." },
-        429,
-      );
-    }
-    const sinceHour = new Date(Date.now() - 60 * 60 * 1000);
-    const hourCount = await this.prisma.auditLog.count({
-      where: { action: "certificate_send_link", createdAt: { gte: sinceHour } },
-    });
-    if (hourCount >= PER_INSTANCE_HOUR) {
-      throw new HttpException(
-        { statusCode: 429, error: "Too Many Requests", message: "Se alcanzó el tope de correos de esta hora." },
-        429,
-      );
-    }
     const from = senderFor(this.env, certificate.event);
     const replyTo = certificate.event.replyTo?.trim() || from.address;
     const permalink = `${this.env.PUBLIC_BASE_URL.replace(/\/$/, "")}/c/${certificate.slug}`;
-    await mail.send({
+    const message = {
       from: formatMailbox(from),
       to: certificate.participant.email,
       replyTo,
       subject: `Tu certificado de ${certificate.event.name}`,
       text: `Hola.\n\nEste es el enlace de tu certificado de ${certificate.event.name}:\n${permalink}\n\n${this.env.SITE_NAME}`,
-    });
-    await this.prisma.auditLog.create({
-      data: {
-        adminUserId,
-        action: "certificate_send_link",
-        entityType: "certificate",
-        entityId: certificate.id,
-        ipAddress,
-        metadata: { from: formatMailbox(from), replyTo },
-      },
-    });
+    };
+    const reservedId = await this.reserve(certificate.id, adminUserId, ipAddress, message.from, replyTo);
+    try {
+      await mail.send(message);
+    } catch (error) {
+      await this.prisma.auditLog.delete({ where: { id: reservedId } }).catch(() => undefined);
+      throw error;
+    }
     return { ok: true };
+  }
+
+  private async reserve(
+    certificateId: string,
+    adminUserId: string,
+    ipAddress: string | null,
+    from: string,
+    replyTo: string,
+  ): Promise<string> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe(`SELECT id FROM certificates WHERE id = $1::uuid FOR UPDATE`, certificateId);
+      const sinceCertificate = new Date(Date.now() - PER_CERTIFICATE_MS);
+      const recent = await tx.auditLog.count({
+        where: { action: "certificate_send_link", entityId: certificateId, createdAt: { gte: sinceCertificate } },
+      });
+      if (recent > 0) {
+        throw new HttpException(
+          { statusCode: 429, error: "Too Many Requests", message: "Ese enlace ya se envió hace menos de 15 minutos." },
+          429,
+        );
+      }
+      const sinceHour = new Date(Date.now() - 60 * 60 * 1000);
+      const hourCount = await tx.auditLog.count({
+        where: { action: "certificate_send_link", createdAt: { gte: sinceHour } },
+      });
+      if (hourCount >= PER_INSTANCE_HOUR) {
+        throw new HttpException(
+          { statusCode: 429, error: "Too Many Requests", message: "Se alcanzó el tope de correos de esta hora." },
+          429,
+        );
+      }
+      const row = await tx.auditLog.create({
+        data: {
+          adminUserId,
+          action: "certificate_send_link",
+          entityType: "certificate",
+          entityId: certificateId,
+          ipAddress,
+          metadata: { from, replyTo },
+        },
+      });
+      return row.id;
+    });
   }
 }
 
@@ -101,14 +121,18 @@ function senderFor(
   event: { mailFromName: string | null; mailFromAddress: string | null },
 ): Mailbox {
   const fallback = instanceMailbox(env);
+  const address = event.mailFromAddress?.trim().toLowerCase() ?? "";
+  if (address) {
+    if (!isEmailAddress(address) || !domainAllowed(env, address)) {
+      throw validationFailed([{ field: "mailFromAddress", message: rejectedDomainMessage(env) }]);
+    }
+    return { name: event.mailFromName?.trim() || fallback?.name || "", address };
+  }
   if (!fallback) {
     throw new HttpException(
       { statusCode: 503, error: "Service Unavailable", message: "Falta configurar el correo de salida" },
       503,
     );
-  }
-  if (event.mailFromName && event.mailFromAddress) {
-    return { name: event.mailFromName, address: event.mailFromAddress };
   }
   return fallback;
 }
