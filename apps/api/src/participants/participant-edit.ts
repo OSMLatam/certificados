@@ -32,6 +32,49 @@ export function auditChangeMetadata(changes: FieldChange[]): { changes: AuditFie
   return { changes: changes.map((change) => maskAuditChange(change.field, change.before, change.after)) };
 }
 
+const RAW_AUDIT_KEYS = ["before", "after", "fullName", "full_name", "email", "docNumber", "doc_number"];
+
+/** Rewrite a stored participant_update. The changes use auditChangeMetadata; other keys stay. */
+export function remaskParticipantUpdate(metadata: unknown): Record<string, unknown> {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
+    return {};
+  }
+  const record = { ...(metadata as Record<string, unknown>) };
+  for (const key of RAW_AUDIT_KEYS) {
+    delete record[key];
+  }
+  if (!Array.isArray(record.changes)) {
+    return record;
+  }
+  const changes = record.changes.flatMap(storedChange);
+  record.changes = auditChangeMetadata(changes).changes;
+  return record;
+}
+
+function storedChange(item: unknown): FieldChange[] {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    return [];
+  }
+  const change = item as { field?: unknown; before?: unknown; after?: unknown };
+  if (typeof change.field !== "string") {
+    return [];
+  }
+  if (change.field !== "document" && !PARTICIPANT_FIELDS.includes(change.field as ParticipantField)) {
+    return [];
+  }
+  return [
+    {
+      field: change.field as ParticipantField,
+      before: storedValue(change.before),
+      after: storedValue(change.after),
+    },
+  ];
+}
+
+function storedValue(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
 export function redactAuditMetadata(metadata: unknown): Record<string, unknown> {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
     return {};

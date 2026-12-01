@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   activityRetargetCollides,
   auditChangeMetadata,
+  remaskParticipantUpdate,
   certificatesRetargeted,
   participantFieldChanges,
   printableParticipantChange,
@@ -53,6 +54,26 @@ describe("participant field changes", () => {
     assert.equal(dumped.includes("Ana Quetama"), false);
     assert.equal(dumped.includes("ana@example.org"), false);
     assert.equal(dumped.includes("1234567890"), false);
+    assert.deepEqual(
+      remaskParticipantUpdate({
+        fields: ["email"],
+        changes: [
+          { field: "fullName", before: "Ana Quetama", after: "Ana Quetamá" },
+          { field: "email", before: "ana@example.org", after: "ana.q@example.org" },
+          { field: "docNumber", before: null, after: "1234567890" },
+          { field: "document", before: "1234567890", after: "999988887777" },
+        ],
+      }),
+      {
+        fields: ["email"],
+        changes: [
+          { field: "fullName" },
+          { field: "email", before: "a**@example.org", after: "a**@example.org" },
+          { field: "docNumber", before: null, after: "***7890" },
+          { field: "document", before: "***7890", after: "***7777" },
+        ],
+      },
+    );
   });
 
   it("treats an email-only change as invisible on the certificate", () => {
