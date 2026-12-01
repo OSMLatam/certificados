@@ -1,9 +1,10 @@
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
-import { ConflictException, HttpException, Inject, Injectable, NotFoundException, Optional, UnauthorizedException } from "@nestjs/common";
+import { ConflictException, HttpException, Inject, Injectable, Logger, NotFoundException, Optional, UnauthorizedException } from "@nestjs/common";
 import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
 import { validationFailed } from "../common/http";
 import { isEmailAddress, smtpReady } from "../mail/mail-address";
+import { describeMailFailure } from "../mail/mail-failure";
 import { PrismaService } from "../prisma/prisma.service";
 import { readCookie } from "../auth/cookies";
 import { OsmOAuthClient } from "../auth/osm-oauth.client";
@@ -28,6 +29,7 @@ export type MapperView = {
 
 @Injectable()
 export class MapperService {
+  private readonly logger = new Logger(MapperService.name);
   constructor(
     @Inject(ENV) private readonly env: AppEnv,
     @Inject(PrismaService) private readonly prisma: PrismaService,
@@ -133,12 +135,12 @@ export class MapperService {
       );
     }
     const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-    await this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       await tx.osmEmailLinkCode.updateMany({
         where: { osmProfileId: profile.id, consumedAt: null },
         data: { consumedAt: new Date() },
       });
-      await tx.osmEmailLinkCode.create({
+      return tx.osmEmailLinkCode.create({
         data: {
           osmProfileId: profile.id,
           email,
@@ -149,13 +151,23 @@ export class MapperService {
       });
     });
     const mailbox = this.env.MAIL_FROM_DEFAULT || this.env.SMTP_FROM;
-    await mail.send({
-      from: mailbox,
-      to: email,
-      replyTo: mailbox,
-      subject: `Código para ${this.env.SITE_NAME}`,
-      text: `Tu código es ${code}. Caduca en 20 minutos. Si no lo pediste, ignora este mensaje.\n\n${this.env.SITE_NAME}`,
-    });
+    try {
+      await mail.send({
+        from: mailbox,
+        to: email,
+        replyTo: mailbox,
+        subject: `Código para ${this.env.SITE_NAME}`,
+        text: `Tu código es ${code}. Caduca en 20 minutos. Si no lo pediste, ignora este mensaje.\n\n${this.env.SITE_NAME}`,
+      });
+    } catch (error) {
+      await this.prisma.osmEmailLinkCode.delete({ where: { id: created.id } }).catch(() => undefined);
+      const failure = describeMailFailure(error, [this.env.SMTP_PASS, this.env.SMTP_USER, this.env.SMTP_HOST]);
+      this.logger.warn(failure.detail);
+      throw new HttpException(
+        { statusCode: 422, error: "Unprocessable Entity", message: "No se pudo enviar el código. Inténtalo de nuevo más tarde." },
+        422,
+      );
+    }
     void ip;
   }
 
@@ -170,26 +182,43 @@ export class MapperService {
       where: { osmProfileId: profile.id, email, consumedAt: null, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: "desc" },
     });
-    if (!pending || !sameHash(pending.codeHash, hashToken(code.trim()))) {
-      if (pending) {
-        await this.recordFailedAttempt(pending.id);
-      }
+    if (!pending) {
       throw invalidLinkCode();
     }
-    const taken = await this.prisma.osmProfile.findFirst({ where: { email, NOT: { id: profile.id } } });
-    if (taken) {
-      throw new ConflictException("Ese correo ya está vinculado a otra cuenta de OpenStreetMap.");
-    }
-    if (profile.linkedAt && profile.email && profile.email !== email) {
-      throw new ConflictException("Este usuario ya tiene un correo vinculado. Para cambiarlo, escribe al contacto de la instancia.");
-    }
-    await this.prisma.$transaction(async (tx) => {
+    const accepted = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe(`SELECT id FROM osm_email_link_codes WHERE id = $1::uuid FOR UPDATE`, pending.id);
+      const current = await tx.osmEmailLinkCode.findUnique({ where: { id: pending.id } });
+      if (!current || current.consumedAt || current.expiresAt.getTime() <= Date.now()) {
+        return false;
+      }
+      if (!sameHash(current.codeHash, hashToken(code.trim()))) {
+        await tx.$executeRawUnsafe(
+          `UPDATE osm_email_link_codes
+           SET failed_attempts = failed_attempts + 1,
+               consumed_at = CASE WHEN failed_attempts + 1 >= $2 THEN now() ELSE consumed_at END
+           WHERE id = $1::uuid AND consumed_at IS NULL`,
+          pending.id,
+          MAX_FAILED_ATTEMPTS,
+        );
+        return false;
+      }
+      const taken = await tx.osmProfile.findFirst({ where: { email, NOT: { id: profile.id } } });
+      if (taken) {
+        throw new ConflictException("Ese correo ya está vinculado a otra cuenta de OpenStreetMap.");
+      }
+      if (profile.linkedAt && profile.email && profile.email !== email) {
+        throw new ConflictException("Este usuario ya tiene un correo vinculado. Para cambiarlo, escribe al contacto de la instancia.");
+      }
       await tx.osmProfile.update({ where: { id: profile.id }, data: { email, linkedAt: profile.linkedAt ?? new Date() } });
       await tx.osmEmailLinkCode.update({ where: { id: pending.id }, data: { consumedAt: new Date() } });
-      if (pending.contactOptIn && this.consents) {
+      if (current.contactOptIn && this.consents) {
         await this.consents.applyChoice(tx, { email, accepted: true, source: "me", adminUserId: null, ipAddress: ip });
       }
+      return true;
     });
+    if (!accepted) {
+      throw invalidLinkCode();
+    }
   }
 
   async setContactConsent(cookieHeader: string | undefined, accepted: boolean, ip: string | null): Promise<ContactView> {
@@ -203,19 +232,6 @@ export class MapperService {
     }
     await this.consents.choose(profile.email, accepted, "me", null, ip);
     return this.consents.view(profile.email);
-  }
-
-  private async recordFailedAttempt(codeId: string): Promise<void> {
-    const updated = await this.prisma.osmEmailLinkCode.update({
-      where: { id: codeId },
-      data: { failedAttempts: { increment: 1 } },
-    });
-    if (updated.failedAttempts >= MAX_FAILED_ATTEMPTS) {
-      await this.prisma.osmEmailLinkCode.update({
-        where: { id: codeId },
-        data: { consumedAt: new Date() },
-      });
-    }
   }
 
   async logout(cookieHeader: string | undefined): Promise<void> {

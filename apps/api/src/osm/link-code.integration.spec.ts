@@ -48,6 +48,30 @@ describe("email link confirmation", () => {
           JSON.stringify(error).includes("correo de salida no está configurado"),
       );
       assert.equal(await prisma.osmEmailLinkCode.count({ where: { osmProfileId: profile.id } }), 0);
+      const sending = new MapperService(
+        { ...env, SMTP_HOST: "mail.example", MAIL_FROM_DEFAULT: "Certificados <cert@osm.lat>", MAIL_ALLOWED_DOMAINS: "osm.lat" },
+        prisma,
+        new OsmOAuthClient(env),
+      );
+      await assert.rejects(
+        () =>
+          sending.requestCode(
+            cookie,
+            email,
+            {
+              async send() {
+                throw new Error("550 Account can not send emails from state@osmlatam.org");
+              },
+            },
+            "127.0.0.1",
+          ),
+        (error: unknown) =>
+          error instanceof HttpException &&
+          error.getStatus() === 422 &&
+          messageOf(error).includes("No se pudo enviar el código") &&
+          !messageOf(error).includes("osmlatam.org"),
+      );
+      assert.equal(await prisma.osmEmailLinkCode.count({ where: { osmProfileId: profile.id } }), 0);
       await prisma.osmEmailLinkCode.create({
         data: {
           osmProfileId: profile.id,
@@ -57,6 +81,17 @@ describe("email link confirmation", () => {
         },
       });
 
+      await Promise.all(
+        Array.from({ length: 8 }, () =>
+          assert.rejects(
+            () => mappers.confirmCode(cookie, email, "000000"),
+            (error: unknown) => messageOf(error).includes("no es válido"),
+          ),
+        ),
+      );
+      const raced = await prisma.osmEmailLinkCode.findFirstOrThrow({ where: { osmProfileId: profile.id, email } });
+      assert.equal(raced.failedAttempts, 5);
+      assert.ok(raced.consumedAt);
       for (let attempt = 0; attempt < 5; attempt += 1) {
         await assert.rejects(
           () => mappers.confirmCode(cookie, email, "000000"),
