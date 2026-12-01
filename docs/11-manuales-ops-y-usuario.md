@@ -94,7 +94,24 @@ Texto corto en la UI (no un PDF largo):
 
 ---
 
-## 6. Referencias
+## 6. Variables de cada instancia
+
+El detalle operativo está en [ops.md](./ops.md) §16. Lo que el código sí lee:
+
+| Variable | osm.lat | AC3 |
+|----------|---------|-----|
+| `BADGES_ENABLED` | `true` | `false`. No crea insignias al emitir. `/b/` y `/badges/` responden 404. El panel no muestra Insignias |
+| `SITE_PRIMARY_COLOR` | `#0b3d0b` | `#001487` |
+| `SITE_ACCENT_COLOR` | `#7ebc6f` | `#FF6B5D`. Solo se pinta si contrasta con el principal |
+| `SITE_LOGO_URL` / `SITE_FAVICON_URL` | `/assets/logo.svg` y `/assets/favicon-32.png` | Igual. El contenedor web copia `docker/instances/<INSTANCE>/` |
+| `SITE_FOOTER_TEXT` / `SITE_ORG_URL` | Texto de la comunidad, sin enlace obligatorio | Asociación de Cartografía Colaborativa de Colombia - AC3 → https://www.ac3.org.co |
+| `SITE_ABOUT_TEXT` | Vacío | El párrafo de AC3 en `/about` |
+| `PRIVACY_NOTICE_FILE` | El aviso de la comunidad | `docs/anexos/privacy-notice.ac3.md` |
+| `PRIVACY_CONTACT_EMAIL` | El de la comunidad | `contacto@ac3.org.co` |
+
+`/osm` y `/me` solo existen con `INSTANCE=osm_lat`. Razón social, NIT, folio y firmantes se editan en Datos legales. El entorno no los siembra.
+
+## 7. Referencias
 
 - [Plan de implementación — F3.12](./09-plan-de-implementacion.md)
 - [Multi-instancia — backups](./05-personalizacion-multi-instancia.md)

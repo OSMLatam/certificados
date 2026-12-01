@@ -673,12 +673,12 @@ Identidad técnica y marca vía ENV; datos legales AC3 vía **tabla `instance_le
 | `SITE_NAME` | Nombre visible (marca) | Certificados OSM Latam |
 | `PUBLIC_BASE_URL` | Base única: web, permalinks, OG, links en email | https://certificados.osm.lat |
 | `SITE_LOGO_URL` / `SITE_PRIMARY_COLOR` / … | Branding | — |
-| `LEGAL_*` | Bootstrap opcional AC3 al primer arranque → fila `instance_legal` (incl. `LEGAL_ISSUE_CITY`) + firmante slot 1 | — |
+| `BADGES_ENABLED` | `false` apaga las insignias de esa instancia | `true` en osm.lat |
 | `DEFAULT_COUNTRY_CODE` | País por defecto formularios | `CO` |
 
 ### 7.2. `instance_legal` (Fase 2 — solo AC3)
 
-Singleton lógico: **como máximo una fila** por despliegue. Fuente de verdad editable en pantalla admin (`GET`/`PATCH /api/v1/admin/instance/legal`). Los `LEGAL_*` del ENV solo **siembran** la fila si está vacía al boot.
+Singleton lógico: **como máximo una fila** por despliegue. Fuente de verdad editable en pantalla admin (`GET`/`PATCH /api/v1/admin/instance/legal`). El entorno no siembra la fila.
 
 | Columna | Tipo | Descripción |
 |--------|------|-------------|

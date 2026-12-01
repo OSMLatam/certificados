@@ -48,13 +48,13 @@ Este documento unifica cómo se modelan NIT, razón social, representante legal,
 | Dónde | Quién | Qué |
 |-------|-------|-----|
 | **Tabla `instance_legal`** + `instance_legal_signers` + pantalla admin AC3 | Rol `admin` | Razón social, NIT, representante, ciudad de expedición, disclaimer, N firmantes (nombre, cargo, imagen). **No** edita `last_folio`. |
-| **ENV `LEGAL_*` (bootstrap)** | Deploy | Siembra la fila si está vacía al primer arranque |
+| **ENV `LEGAL_*`** | — | No lo lee el código. La fila se llena en el panel |
 | **No** en cada evento | — | Los eventos nuevos usan la config del momento de emisión |
 | **No** en cada participante | — | Son datos de la entidad, no de la persona |
 
 Equivalente documentado en [05-personalizacion-multi-instancia.md](./05-personalizacion-multi-instancia.md) y esquema en [03 §7.2](./03-modelo-de-datos.md).
 
-**v1.0:** edición día a día vía **pantalla admin** → BD; ENV solo como semilla de despliegue.
+**v1.0:** la edición es la pantalla admin. El entorno no siembra la fila.
 
 ### 2.2. Snapshot al emitir (decisión cerrada)
 

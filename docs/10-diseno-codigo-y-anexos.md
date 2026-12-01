@@ -317,15 +317,15 @@ Plantilla completa: [`.env.example`](../.env.example) en la **raíz** del reposi
 | Storage | `STORAGE_*` | 1 |
 | Auth | `SESSION_*` (`SESSION_COOKIE_NAME=cert_session`), store en Postgres (`admin_sessions`), `OSM_OAUTH_*`, `SEED_ADMIN_OSM_*` | 1 |
 | Auth mapper (osm.lat) | `MAPPER_SESSION_COOKIE_NAME=cert_mapper_session`, `OSM_OAUTH_PUBLIC_REDIRECT_URI`, tablas `mapper_sessions` / `osm_email_link_codes` | 3 |
-| Branding | `SITE_NAME`, `SITE_LOGO_URL`, `SITE_FOOTER_TEXT` | 1 |
+| Branding | `SITE_NAME`, `SITE_LOGO_URL`, `SITE_FAVICON_URL`, `SITE_PRIMARY_COLOR`, `SITE_ACCENT_COLOR`, `SITE_FOOTER_TEXT`, `SITE_ORG_URL`, `SITE_ABOUT_TEXT`, `BADGES_ENABLED` | 1 |
 | Privacidad | `PRIVACY_NOTICE_FILE`, `PRIVACY_CONTACT_EMAIL`, `PERMALINK_ACCESS_LOG_RETENTION_DAYS` | 1 |
 | Software (atribución) | `SOFTWARE_NAME`, `SOFTWARE_REPO_URL`, `SOFTWARE_CREDIT_ENABLED`, `SOFTWARE_CREDIT_TEXT` | 1 |
 | Rate limit / abuso | `THROTTLE_SEARCH_*`, `THROTTLE_PERMALINK_*`, `BLOCKED_BOT_UA_REGEX`, `PREVIEW_BOT_UA_REGEX`, `TRUST_PROXY` | 1 |
 | PDF / carga | `PDF_CONCURRENCY`, `PDF_TIMEOUT_MS`, `PDF_MAX_ISSUE_ATTEMPTS`, `PUPPETEER_NO_SANDBOX` | 1 |
 | Logging | `LOG_LEVEL`, `LOG_REDACT_IP` | 1 |
 | Ops alertas | `OPS_ALERT_EMAIL`, `OPS_ALERT_INTERVAL_MINUTES`, `OPS_ALERT_PENDING_HOURS` | 1 |
-| Legal AC3 | Tabla `instance_legal` + `instance_legal_signers` (máx. 8) + bootstrap `LEGAL_*` opcional; folio global | 2 |
-| Open Badges | `OB_ISSUER_*` | 2 |
+| Legal AC3 | Tabla `instance_legal` + `instance_legal_signers` (máx. 8), editada en el panel; folio global | 2 |
+| Open Badges | Nombre = `SITE_NAME`. No hay `OB_ISSUER_*`. AC3 las apaga con `BADGES_ENABLED=false` | 2 |
 | OSM API | `OSM_API_*` (fuentes por métrica en [06 §5.1](./06-open-badges.md)) | 3 |
 | Turnstile | `TURNSTILE_*` | 3 |
 | SMTP | `SMTP_*` (From dedicado; obligatorio osm.lat F3) | 3 |

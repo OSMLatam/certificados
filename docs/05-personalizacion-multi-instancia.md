@@ -82,13 +82,17 @@ https://certificados.ac3.org.co/c/{slug}
 
 | Parámetro | Ejemplo osm.lat | Ejemplo AC3 |
 |-----------|-----------------|-------------|
-| Nombre del sitio | Certificados OSM Latam | Certificados AC3 |
-| Logo | logo-osm.svg | logo-ac3.svg |
-| Favicon | idem | idem |
-| Colores primarios | Verdes OSM | Colores AC3 |
-| Texto footer (organización) | Comunidad LATAM | Texto legal AC3 |
+| Nombre del sitio | `SITE_NAME` Certificados OSM Latam | Certificados AC3 |
+| Logo | `docker/instances/osm_lat/logo.svg` → `/assets/logo.svg` | `docker/instances/ac3/logo.svg` |
+| Favicon | `favicon-32.png` y `favicon-180.png` en esa carpeta | Los de www.ac3.org.co |
+| Color principal | `SITE_PRIMARY_COLOR` `#0b3d0b` | `#001487` |
+| Acento | `SITE_ACCENT_COLOR` `#7ebc6f` (franja sobre el principal) | `#FF6B5D` |
+| Texto footer | `SITE_FOOTER_TEXT` | Asociación de Cartografía Colaborativa de Colombia - AC3, con `SITE_ORG_URL` |
+| Acerca de | `SITE_ABOUT_TEXT` vacío: texto genérico | El párrafo de AC3 |
+| Insignias | `BADGES_ENABLED=true` | `false`: no emite, `/b/` y `/badges/` responden 404 |
+| Cuenta pública | `/osm` y `/me` | No existen |
 | Crédito de software | Igual en ambas (ver [§10](#10-atribución-del-software-multi-instancia)) | Idem |
-| Aviso de datos | Footer → `/privacy` (HU-8.3) | Idem (texto Ley 1581 a cargo del operador) |
+| Aviso de datos | `docs/anexos/privacy-notice.placeholder.md` | `docs/anexos/privacy-notice.ac3.md` |
 
 ### 3.2. Datos legales AC3 (tabla `instance_legal` — no plantilla)
 
@@ -104,7 +108,7 @@ https://certificados.ac3.org.co/c/{slug}
 | `last_folio` | Contador de sistema (no UI). Serie global; [08 §2.4](./08-datos-legales-ac3-plantilla.md) |
 | `instance_legal_signers` | N firmantes, slots 1..8 estables (nombre, cargo, imagen); [08 §2.5](./08-datos-legales-ac3-plantilla.md) |
 
-Bootstrap opcional al deploy: `LEGAL_ENTITY_NAME`, `LEGAL_NIT`, `LEGAL_REPRESENTATIVE`, `LEGAL_ISSUE_CITY`, `LEGAL_DISCLAIMER` (si vacío, default de seed), y como máximo el **slot 1** (`LEGAL_SIGNER_1_NAME`, `LEGAL_SIGNER_1_TITLE`, `LEGAL_SIGNER_1_SIGNATURE_FILE`) → siembran si la fila/firmantes están vacíos.
+El código **no** lee `LEGAL_*` ni `OB_ISSUER_*` del entorno. Esos nombres se quitaron de `.env.example`. La fila nace vacía (el aviso de participación trae el texto por defecto del seed) y se llena en el panel. Con `BADGES_ENABLED=false` no hay emisor de Open Badges.
 
 **Usos del mismo config:**
 
@@ -133,9 +137,9 @@ Detalle: [08-datos-legales-ac3-plantilla.md](./08-datos-legales-ac3-plantilla.md
 
 | Parámetro | osm.lat | AC3 |
 |-----------|---------|-----|
-| Issuer name | Comunidad OSM Latam | AC3 (razón social) |
-| Badges `event_role` | Sí | Sí (todos los eventos de la instancia) |
-| Badges `osm_activity` | **Sí** (catálogo F3) | **No** (404 / no desplegado) |
+| Issuer name | `SITE_NAME` | No aplica (`BADGES_ENABLED=false`) |
+| Badges `event_role` | Sí | No |
+| Badges `osm_activity` | **Sí** (catálogo F3) | **No** (`/osm` y `/me` responden 404) |
 | Import awardees CSV | Sí | No |
 | Jobs API OSM | Sí | No |
 | SMTP envío link certificado | F3 | F3 |

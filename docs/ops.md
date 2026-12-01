@@ -399,7 +399,7 @@ UPDATE events SET deleted_at = NULL, updated_at = now() WHERE id = '<event-uuid>
 
 ## 16. Instancia AC3
 
-Mismo código, otro directorio, otro `.env`, otra base y otro bucket. `INSTANCE=ac3`. No hay Redis: no emite insignias de actividad OSM ni corre el trabajo nocturno.
+Mismo código, otro directorio, otro `.env`, otra base y otro bucket. `INSTANCE=ac3`. `BADGES_ENABLED=false`: no emite insignias de ningún tipo. `/b/` y `/badges/` responden 404, y `/osm` y `/me` también. No hace falta Redis. En `/status` un trabajo que no está configurado no aparece.
 
 Hoy está en este host:
 
@@ -410,14 +410,27 @@ Hoy está en este host:
 | Origen local | `127.0.0.1:8006` | `127.0.0.1:8007` |
 | URL pública | `https://certificados.osm.lat` | `https://certificados.ac3.org.co` |
 
-El túnel de Cloudflare de AC3 debe enviar el dominio a `http://127.0.0.1:8007`. En la aplicación OAuth de OpenStreetMap hay que registrar, además de las de osm.lat:
+El servicio `web` de cada proyecto tiene que recibir `INSTANCE` (`osm_lat` o `ac3`). Al arrancar copia `docker/instances/<INSTANCE>/` a `/assets/` (logo y favicons). Las dos instancias usan la misma imagen.
+
+Marca de AC3 en su `.env`:
 
 ```text
-https://certificados.ac3.org.co/api/v1/admin/auth/osm/callback
-https://certificados.ac3.org.co/api/v1/public/auth/osm/callback
+SITE_NAME=Certificados AC3
+SITE_PRIMARY_COLOR=#001487
+SITE_ACCENT_COLOR=#FF6B5D
+SITE_LOGO_URL=/assets/logo.svg
+SITE_FAVICON_URL=/assets/favicon-32.png
+SITE_FOOTER_TEXT=Asociación de Cartografía Colaborativa de Colombia - AC3
+SITE_ORG_URL=https://www.ac3.org.co
+SITE_ABOUT_TEXT=Certificados AC3 es el sistema de la Asociación de Cartografía Colaborativa de Colombia (AC3), capítulo de OpenStreetMap en Colombia, para emitir y verificar los certificados de sus eventos. Cada certificado tiene un enlace público y un folio consecutivo.
+PRIVACY_NOTICE_FILE=docs/anexos/privacy-notice.ac3.md
+PRIVACY_CONTACT_EMAIL=contacto@ac3.org.co
+BADGES_ENABLED=false
 ```
 
-Antes de cargar titulares, `/privacy` tiene que tener el texto real (Ley 1581), no el placeholder. El pie legal, el folio y los firmantes se configuran en el panel. El respaldo y el restore son los de las secciones 8 y 9, con el nombre `certificados-ac3` y archivos `certificados-ac3-FECHA`, para no mezclarlos con osm.lat.
+El túnel de Cloudflare de AC3 envía el dominio a `http://127.0.0.1:8007`. La aplicación OAuth del panel es la de AC3, con la vuelta a `https://certificados.ac3.org.co/api/v1/admin/auth/osm/callback`. El redirect público no se usa.
+
+Razón social, NIT, folio y firmantes se configuran en el panel, en Datos legales. El `.env` no los carga. El respaldo y el restore son los de las secciones 8 y 9, con el nombre `certificados-ac3` y archivos `certificados-ac3-FECHA`, para no mezclarlos con osm.lat.
 
 ---
 
