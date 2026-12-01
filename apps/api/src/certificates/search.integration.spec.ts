@@ -10,6 +10,8 @@ import { EventAccess } from "../events/event-access";
 import { EventsService } from "../events/events.service";
 import { ParticipantsService } from "../participants/participants.service";
 import { SearchService } from "./search.service";
+import { EraseService } from "../participants/erase.service";
+import { StorageService } from "../storage/storage.service";
 
 loadDotenv({ path: path.resolve(__dirname, "../../../../.env") });
 const env = loadEnv();
@@ -125,6 +127,22 @@ describe("public search", () => {
       });
       const withBadge = await search.search({ kind: "email", email: "ADA@example.org" });
       assert.equal(withBadge.items.some((item) => item.kind === "osm_badge" && item.slug === badge.slug), true);
+      await prisma.osmEmailLinkCode.create({
+        data: {
+          osmProfileId: profile.id,
+          email: "Ada@Example.ORG",
+          codeHash: "hash",
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+      const holder = await prisma.participant.findFirstOrThrow({ where: { eventId: active.id, email: "ada@example.org" } });
+      await new EraseService(prisma, { async delete() {} } as StorageService).erase(adminId, holder.id, null);
+      const forgotten = await search.search({ kind: "email", email: "ada@example.org" });
+      assert.equal(forgotten.items.some((item) => item.slug === badge.slug), false);
+      const unlinked = await prisma.osmProfile.findUniqueOrThrow({ where: { id: profile.id } });
+      assert.equal(unlinked.email, null);
+      assert.equal(unlinked.linkedAt, null);
+      assert.equal(await prisma.osmEmailLinkCode.count({ where: { osmProfileId: profile.id } }), 0);
       await prisma.badgeAssertion.update({ where: { id: badge.id }, data: { status: "pending" } });
       const pendingHidden = await search.search({ kind: "email", email: "ada@example.org" });
       assert.equal(pendingHidden.items.some((item) => item.slug === badge.slug), false);

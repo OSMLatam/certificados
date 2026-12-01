@@ -63,6 +63,7 @@ export class EraseService {
       if (this.consents) {
         await this.consents.eraseEmail(tx, person.email);
       }
+      await unlinkOsmEmail(tx, person.email);
       await scrubParticipantAudit(tx, person, certificateIds);
       await tx.participant.update({
         where: { id: person.id },
@@ -97,6 +98,25 @@ export class EraseService {
     }
     return { id: participantId };
   }
+}
+
+async function unlinkOsmEmail(tx: Prisma.TransactionClient, email: string | null): Promise<void> {
+  const normalized = email?.trim().toLowerCase() ?? "";
+  if (!normalized) {
+    return;
+  }
+  const profiles = await tx.osmProfile.findMany({
+    where: { email: { equals: normalized, mode: "insensitive" } },
+    select: { id: true },
+  });
+  if (profiles.length > 0) {
+    await tx.osmProfile.updateMany({
+      where: { id: { in: profiles.map((profile) => profile.id) } },
+      data: { email: null, linkedAt: null },
+    });
+    await tx.osmEmailLinkCode.deleteMany({ where: { osmProfileId: { in: profiles.map((profile) => profile.id) } } });
+  }
+  await tx.osmEmailLinkCode.deleteMany({ where: { email: { equals: normalized, mode: "insensitive" } } });
 }
 
 async function scrubParticipantAudit(
