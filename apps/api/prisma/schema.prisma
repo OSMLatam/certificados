@@ -403,6 +403,8 @@ model OsmProfile {
   osmUsernameUpdatedAt DateTime? @map("osm_username_updated_at") @db.Timestamptz(6)
   email                String?   @db.VarChar(255)
   linkedAt             DateTime? @map("linked_at") @db.Timestamptz(6)
+  /// Set when the OSM API answers 410 Gone. The profile and issued badges stay.
+  osmDeletedAt         DateTime? @map("osm_deleted_at") @db.Timestamptz(6)
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   sessions   MapperSession[]

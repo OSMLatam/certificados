@@ -8,6 +8,15 @@ export type OsmDirectory = {
   resolveByName(username: string): Promise<OsmUserSnapshot | null>;
 };
 
+/** OSM answers 410 Gone when the account was deleted. 404 stays "not found". */
+export class OsmAccountDeleted extends Error {
+  readonly name = "OsmAccountDeleted";
+
+  constructor(readonly osmId: string | null) {
+    super("OSM account deleted");
+  }
+}
+
 // The public API allows about two requests per second. One queue keeps every call under that.
 const OSM_REQUEST_GAP_MS = 500;
 
@@ -18,8 +27,18 @@ export class OsmApiClient implements OsmDirectory {
 
   constructor(@Inject(ENV) private readonly env: AppEnv) {}
 
-  userById(id: string): Promise<OsmUserSnapshot | null> {
-    return this.readUser(`${this.base()}/user/${encodeURIComponent(id)}`);
+  async userById(id: string): Promise<OsmUserSnapshot | null> {
+    const response = await this.request(`${this.base()}/user/${encodeURIComponent(id)}`);
+    if (response.status === 404) {
+      return null;
+    }
+    if (response.status === 410) {
+      throw new OsmAccountDeleted(id);
+    }
+    if (!response.ok) {
+      throw new Error(`OSM user lookup failed (${response.status})`);
+    }
+    return parseOsmPublicUserXml(await response.text());
   }
 
   async resolveByName(username: string): Promise<OsmUserSnapshot | null> {
@@ -42,18 +61,13 @@ export class OsmApiClient implements OsmDirectory {
     return this.env.OSM_API_BASE_URL.replace(/\/$/, "");
   }
 
-  private async readUser(url: string): Promise<OsmUserSnapshot | null> {
-    const xml = await this.readXml(url);
-    if (!xml) {
-      return null;
-    }
-    return parseOsmPublicUserXml(xml);
-  }
-
   private async readXml(url: string): Promise<string | null> {
     const response = await this.request(url);
     if (response.status === 404) {
       return null;
+    }
+    if (response.status === 410) {
+      throw new OsmAccountDeleted(null);
     }
     if (!response.ok) {
       throw new Error(`OSM user lookup failed (${response.status})`);

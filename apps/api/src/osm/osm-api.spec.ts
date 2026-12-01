@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AppEnv } from "../config/env";
-import { OsmApiClient } from "./osm-api";
+import { OsmAccountDeleted, OsmApiClient } from "./osm-api";
 
 const base = "https://api.openstreetmap.org/api/0.6";
 const userAgent = "CertificadosOSMLatam/1.0 (contact@osm.lat)";
@@ -98,6 +98,22 @@ describe("OSM API name resolution", { concurrency: 1 }, () => {
       const user = await api.userById("13817026");
       assert.equal(user?.displayName, "angoca81");
       assert.equal(await api.userById("999"), null);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it("treats 410 as a deleted account", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url === `${base}/user/7`) {
+        return new Response("gone", { status: 410 });
+      }
+      return new Response("unexpected", { status: 500 });
+    };
+    try {
+      await assert.rejects(() => client().userById("7"), (error: unknown) => error instanceof OsmAccountDeleted && error.osmId === "7");
     } finally {
       globalThis.fetch = original;
     }

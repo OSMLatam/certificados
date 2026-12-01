@@ -448,7 +448,8 @@ Lote CSV/ZIP rechazado (0 escrituras de negocio) **no** genera fila. Bootstrap d
 |----------|--------|---------------|------------|
 | `badge_awardees_import` | CSV awardees **aceptado** | `badge_class` | `row_count`, `filename` |
 | `osm_job_run` | Job OSM termina (éxito o fallo) | `badge_class` | `source=job`, `ok`, conteos |
-| `certificate_send_link` | `POST …/send-link` aceptado | `certificate` | `from`, `replyTo` |
+| `certificate_send_link` | `POST …/send-link` aceptado por el SMTP | `certificate` | `from`, `replyTo`. Solo estas filas cuentan para el tope. |
+| `certificate_send_link_failed` | El transporte SMTP rechazó el envío | `certificate` | `from`, `replyTo`, `error` (texto corto, sin clave ni usuario SMTP). No cuenta para el tope. |
 
 ### 5.3. `permalink_access_log`
 
@@ -548,6 +549,7 @@ Identidad OSM **estable por `osm_id`**. El username puede cambiar; otro mapper p
 | osm_username_updated_at | TIMESTAMPTZ | Última sync con API OSM |
 | email | VARCHAR(255) | NULL hasta HU-10.5; UNIQUE parcial cuando NOT NULL |
 | linked_at | TIMESTAMPTZ | NULL; cuándo se verificó el vínculo email ↔ osm_id |
+| osm_deleted_at | TIMESTAMPTZ | NULL. Se escribe cuando `GET /user/{id}` responde **410 Gone**. El perfil, el correo y las insignias ya emitidas se quedan. El job nocturno no vuelve a evaluar ese perfil. |
 | created_at | TIMESTAMPTZ | |
 
 **Reglas:**

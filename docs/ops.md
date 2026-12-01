@@ -293,7 +293,7 @@ Un SMTP por instancia. Secretos solo en `.env`.
 
 Sin `SMTP_HOST` o sin un remitente permitido, el botón «Enviar enlace» queda deshabilitado con el texto «Falta configurar el correo de salida».
 
-El reenvío es el mismo botón. Tope: 1 cada 15 minutos por certificado y 50 por hora. Cada envío deja `audit_log` `certificate_send_link`. No hay ingesta de rebotes. Si no llega, se mira el registro del proveedor y se corrige el email (`pending`) o se revoca y se da de alta de nuevo (`issued`).
+El reenvío es el mismo botón. Tope: 1 cada 15 minutos por certificado y 50 por hora, contando solo los envíos que el SMTP aceptó. Si el transporte falla, la respuesta es «No se pudo enviar el correo: …» (sin clave ni usuario SMTP) y queda `audit_log` `certificate_send_link_failed`. Ese intento no gasta el tope. El envío aceptado deja `certificate_send_link`. No hay ingesta de rebotes. Si no llega, se mira el registro del proveedor y se corrige el email (`pending`) o se revoca y se da de alta de nuevo (`issued`).
 
 ---
 
@@ -301,7 +301,7 @@ El reenvío es el mismo botón. Tope: 1 cada 15 minutos por certificado y 50 por
 
 Solo osm.lat. Con `REDIS_URL` vacío no hay job nocturno; un editor igual puede pulsar «Evaluar» en el panel.
 
-Con Redis, el cron `OSM_JOB_CRON` (por defecto `0 3 * * *`, 03:00 UTC) evalúa insignias `osm_api` de perfiles con correo vinculado. La antigüedad, los changesets y las trazas salen de `GET /api/0.6/user/{id}`. Los días mapeando, el diario, los amigos y las notas se otorgan con el CSV.
+Con Redis, el cron `OSM_JOB_CRON` (por defecto `0 3 * * *`, 03:00 UTC) evalúa insignias `osm_api` de perfiles con correo vinculado y sin `osm_deleted_at`. La antigüedad, los changesets y las trazas salen de `GET /api/0.6/user/{id}`. Si esa llamada responde **410 Gone**, la cuenta está borrada en OSM: se marca `osm_deleted_at` y el job la deja de evaluar. El perfil, el correo vinculado y las insignias ya emitidas se conservan; la búsqueda pública sigue mostrando esas insignias. No se borran datos personales por el 410. Los días mapeando, el diario, los amigos y las notas se otorgan con el CSV. Un CSV que apunta a una cuenta borrada rechaza esa fila.
 
 La API de OSM no acepta el nombre en `/user/{nombre}`: ese camino es solo el id numérico. El CSV con `osm_username` resuelve el id por las tablas locales o por un changeset, de a una consulta con una pausa corta. Un lote grande tarda. Hace falta el user-agent de `OSM_API_USER_AGENT`.
 

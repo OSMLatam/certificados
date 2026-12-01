@@ -249,7 +249,7 @@ sequenceDiagram
 
 ```
 1. BadgeClass con criteria_rule (changesets_count >= 100)
-2. Candidatos: osm_profiles con email vinculado (email + linked_at) — no descubrimiento masivo
+2. Candidatos: osm_profiles con email vinculado (email + linked_at) y sin osm_deleted_at — no descubrimiento masivo. Un 410 marca la cuenta como borrada y la saca del job; no borra el perfil ni las insignias ya emitidas.
 3. Para cada candidato: consultar fuente de la métrica ([§5.1](#51-actividad-osm--catálogo-inicial-fase-3))
 4. Si cumple y no tiene assertion → emitir
 5. Registrar evidence (snapshot fecha + enlace perfil OSM)

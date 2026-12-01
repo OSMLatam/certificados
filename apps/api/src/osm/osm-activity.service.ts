@@ -6,7 +6,7 @@ import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
 import { validationFailed } from "../common/http";
 import { PrismaService } from "../prisma/prisma.service";
-import type { OsmDirectory } from "./osm-api";
+import { OsmAccountDeleted, type OsmDirectory } from "./osm-api";
 import { readCriteriaRule, ruleMatches, type OsmUserSnapshot } from "./osm-user";
 import { namesDiffer, rememberedUsername } from "./osm-username";
 
@@ -135,7 +135,12 @@ export class OsmActivityService {
         } else {
           report.skipped += 1;
         }
-      } catch {
+      } catch (error) {
+        if (error instanceof OsmAccountDeleted) {
+          await this.markDeleted(error.osmId ?? row.osmId);
+          report.errors.push({ row: row.line, message: "La cuenta de OpenStreetMap está borrada." });
+          continue;
+        }
         report.errors.push({ row: row.line, message: "No se pudo resolver el usuario en OpenStreetMap." });
       }
     }
@@ -189,7 +194,20 @@ export class OsmActivityService {
     this.requireOsm();
     let user: OsmUserSnapshot | null = null;
     if (input.osmUsername) {
-      user = await this.resolveByUsername(input.osmUsername, directory);
+      try {
+        user = await this.resolveByUsername(input.osmUsername, directory);
+      } catch (error) {
+        if (!(error instanceof OsmAccountDeleted)) {
+          throw error;
+        }
+        await this.markDeleted(error.osmId);
+        const kept = error.osmId
+          ? await this.prisma.osmProfile.findUnique({ where: { osmId: BigInt(error.osmId) } })
+          : null;
+        user = kept
+          ? { id: kept.osmId.toString(), displayName: kept.osmUsername, accountCreated: "", changesets: 0, traces: 0 }
+          : null;
+      }
       if (!user) {
         return { message: "No hay insignias de actividad para ese usuario.", items: [] as PublicHit[] };
       }
@@ -305,7 +323,7 @@ export class OsmActivityService {
       return report;
     }
     const profiles = await this.prisma.osmProfile.findMany({
-      where: { email: { not: null }, linkedAt: { not: null } },
+      where: { email: { not: null }, linkedAt: { not: null }, osmDeletedAt: null },
     });
     const now = new Date();
     for (const profile of profiles) {
@@ -322,7 +340,12 @@ export class OsmActivityService {
         } else {
           report.skipped += 1;
         }
-      } catch {
+      } catch (error) {
+        if (error instanceof OsmAccountDeleted) {
+          await this.markDeleted(error.osmId ?? profile.osmId.toString());
+          report.skipped += 1;
+          continue;
+        }
         report.failed += 1;
       }
     }
@@ -345,6 +368,16 @@ export class OsmActivityService {
         entityId: classId,
         metadata: { source, ok, considered: report.considered, issued: report.issued, skipped: report.skipped, failed: report.failed },
       },
+    });
+  }
+
+  private async markDeleted(osmId: string | null): Promise<void> {
+    if (!osmId || !/^\d+$/.test(osmId)) {
+      return;
+    }
+    await this.prisma.osmProfile.updateMany({
+      where: { osmId: BigInt(osmId), osmDeletedAt: null },
+      data: { osmDeletedAt: new Date() },
     });
   }
 

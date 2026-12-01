@@ -836,7 +836,8 @@ Ver [06-open-badges.md](./06-open-badges.md).
 1. Job en Fase 3; catálogo inicial de métricas/umbrales y fuente por métrica en [06-open-badges.md](./06-open-badges.md) (antigüedad, changesets, trazas, días mapeando, diarios, amigos, notas).
 2. Emite assertion solo si no existía para ese `osm_id` + BadgeClass.
 3. Guarda evidence (enlace perfil OSM + timestamp de verificación).
-4. **Candidatos del job (decisión cerrada):** solo `osm_profiles` con **email vinculado** (`email` NOT NULL y `linked_at` NOT NULL) — mappers que se autenticaron / completaron HU-10.5. No descubre usuarios OSM desconocidos ni evalúa perfiles creados solo por import CSV sin vínculo. Sin perfiles vinculados, el job no emite nada (el import CSV HU-10.2 sigue siendo el camino masivo).
+4. **Candidatos del job (decisión cerrada):** solo `osm_profiles` con **email vinculado** (`email` NOT NULL y `linked_at` NOT NULL) y sin `osm_deleted_at` — mappers que se autenticaron / completaron HU-10.5. No descubre usuarios OSM desconocidos ni evalúa perfiles creados solo por import CSV sin vínculo. Sin perfiles vinculados, el job no emite nada (el import CSV HU-10.2 sigue siendo el camino masivo).
+5. Si la API de OSM responde **410** para un candidato, se marca `osm_deleted_at` y no se vuelve a evaluar. Las insignias ya emitidas siguen verificándose. Un CSV de esa cuenta se rechaza con «La cuenta de OpenStreetMap está borrada».
 
 ---
 
