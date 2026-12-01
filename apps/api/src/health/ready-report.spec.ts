@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CheckCache, osmJobState, probe, readyReport, turnstileState, type ReadyChecks } from "./ready-report";
+import { CheckCache, ReportCache, osmJobState, probe, readyReport, turnstileState, type ReadyChecks } from "./ready-report";
 
 const up: ReadyChecks = {
   database: "up",
@@ -73,5 +73,43 @@ describe("ready report", () => {
     assert.equal(second, "down");
     assert.equal(third, "up");
     assert.equal(calls, 2);
+    let shared = 0;
+    const burst = new CheckCache(5 * 60 * 1000, () => 0);
+    const pending = burst.read(
+      () =>
+        new Promise((resolve) => {
+          shared += 1;
+          setTimeout(() => resolve("up"), 20);
+        }),
+    );
+    const again = burst.read(async () => {
+      shared += 1;
+      return "down";
+    });
+    assert.equal(await pending, "up");
+    assert.equal(await again, "up");
+    assert.equal(shared, 1);
+    let reports = 0;
+    clock = 0;
+    const gate = new ReportCache<string>(15_000, () => clock);
+    const firstReport = await gate.read(async () => {
+      reports += 1;
+      return "one";
+    });
+    clock = 10_000;
+    const secondReport = await gate.read(async () => {
+      reports += 1;
+      return "two";
+    });
+    clock = 15_000;
+    const thirdReport = await gate.read(async () => {
+      reports += 1;
+      return "three";
+    });
+    assert.equal(firstReport.value, "one");
+    assert.equal(secondReport.value, "one");
+    assert.equal(secondReport.checkedAt, firstReport.checkedAt);
+    assert.equal(thirdReport.value, "three");
+    assert.equal(reports, 2);
   });
 });

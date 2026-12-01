@@ -66,18 +66,64 @@ export async function probe(configured: boolean, run: () => Promise<unknown>, ti
 
 export class CheckCache {
   private slot: { at: number; state: CheckState } | null = null;
+  private pending: Promise<CheckState> | null = null;
 
   constructor(
     private readonly ttlMs: number,
     private readonly now: () => number = Date.now,
   ) {}
 
-  async read(load: () => Promise<CheckState>): Promise<CheckState> {
+  read(load: () => Promise<CheckState>): Promise<CheckState> {
     if (this.slot && this.now() - this.slot.at < this.ttlMs) {
-      return this.slot.state;
+      return Promise.resolve(this.slot.state);
     }
-    const state = await load();
-    this.slot = { at: this.now(), state };
-    return state;
+    if (this.pending) {
+      return this.pending;
+    }
+    const pending = load()
+      .then((state) => {
+        this.slot = { at: this.now(), state };
+        return state;
+      })
+      .finally(() => {
+        if (this.pending === pending) {
+          this.pending = null;
+        }
+      });
+    this.pending = pending;
+    return pending;
+  }
+}
+
+/** A short reuse window so a burst of /ready and /status shares one real check. */
+export class ReportCache<T> {
+  private slot: { at: number; value: T } | null = null;
+  private pending: Promise<{ value: T; checkedAt: number }> | null = null;
+
+  constructor(
+    private readonly ttlMs: number,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  read(load: () => Promise<T>): Promise<{ value: T; checkedAt: number }> {
+    if (this.slot && this.now() - this.slot.at < this.ttlMs) {
+      return Promise.resolve({ value: this.slot.value, checkedAt: this.slot.at });
+    }
+    if (this.pending) {
+      return this.pending;
+    }
+    const pending = load()
+      .then((value) => {
+        const checkedAt = this.now();
+        this.slot = { at: checkedAt, value };
+        return { value, checkedAt };
+      })
+      .finally(() => {
+        if (this.pending === pending) {
+          this.pending = null;
+        }
+      });
+    this.pending = pending;
+    return pending;
   }
 }

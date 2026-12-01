@@ -7,11 +7,12 @@ import { chromeFromEnv } from "../certificates/public-chrome-env";
 import { smtpReady } from "../mail/mail-address";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
-import { CheckCache, osmJobState, probe, readyReport, turnstileState, type CheckState, type ReadyChecks } from "./ready-report";
+import { CheckCache, ReportCache, osmJobState, probe, readyReport, turnstileState, type CheckState, type ReadyChecks } from "./ready-report";
 import { statusPage } from "./status-page";
 
 const CHECK_MS = 2000;
 const CACHE_MS = 5 * 60 * 1000;
+const SOFT_THROTTLE_MS = 15 * 1000;
 const JOB_WINDOW_MS = 26 * 60 * 60 * 1000;
 
 @Controller()
@@ -19,6 +20,8 @@ export class HealthController {
   private readonly logger = new Logger(HealthController.name);
   private readonly smtpCache = new CheckCache(CACHE_MS);
   private readonly osmCache = new CheckCache(CACHE_MS);
+  private readonly reports = new ReportCache<ReadyChecks>(SOFT_THROTTLE_MS);
+  private redisClient: Redis | null = null;
 
   constructor(
     @Inject(ENV) private readonly env: AppEnv,
@@ -48,13 +51,13 @@ export class HealthController {
   @Header("Content-Type", "text/html; charset=utf-8")
   @Header("X-Robots-Tag", "noai, noimageai")
   async page(): Promise<string> {
-    const body = await this.report();
-    return statusPage(chromeFromEnv(this.env), body.checks, new Date());
+    const snapshot = await this.reports.read(() => this.checks());
+    return statusPage(chromeFromEnv(this.env), snapshot.value, new Date(snapshot.checkedAt));
   }
 
   private async report() {
-    const checks = await this.checks();
-    return { ...readyReport(checks), instance: this.env.INSTANCE, software: this.software() };
+    const snapshot = await this.reports.read(() => this.checks());
+    return { ...readyReport(snapshot.value), instance: this.env.INSTANCE, software: this.software() };
   }
 
   private async checks(): Promise<ReadyChecks> {
@@ -125,22 +128,34 @@ export class HealthController {
   }
 
   private async pingRedis(): Promise<void> {
-    const redis = new Redis(this.env.REDIS_URL, {
-      connectTimeout: CHECK_MS,
-      maxRetriesPerRequest: 1,
-      lazyConnect: true,
-      enableOfflineQueue: false,
-    });
-    redis.on("error", () => undefined);
+    const redis = this.redis();
     try {
-      await redis.connect();
+      if (redis.status === "wait" || redis.status === "end") {
+        await redis.connect();
+      }
       const reply = await redis.ping();
       if (reply !== "PONG") {
         throw new Error("redis");
       }
-    } finally {
+    } catch (error) {
       redis.disconnect();
+      this.redisClient = null;
+      throw error;
     }
+  }
+
+  private redis(): Redis {
+    if (!this.redisClient) {
+      const client = new Redis(this.env.REDIS_URL, {
+        connectTimeout: CHECK_MS,
+        maxRetriesPerRequest: 1,
+        lazyConnect: true,
+        enableOfflineQueue: false,
+      });
+      client.on("error", () => undefined);
+      this.redisClient = client;
+    }
+    return this.redisClient;
   }
 
   private async nightlyJob(): Promise<void> {
