@@ -5,6 +5,7 @@ import { sessionCookie } from "../auth/cookies";
 import { createOAuthState, verifyOAuthState } from "../auth/oauth-state";
 import { OsmOAuthClient } from "../auth/osm-oauth.client";
 import { SearchThrottleGuard } from "../certificates/search-throttle.guard";
+import { ConfirmThrottleGuard } from "./confirm-throttle.guard";
 import { chromeFromEnv } from "../certificates/public-chrome-env";
 import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
@@ -187,6 +188,7 @@ export class MeController {
 
   @Post("link-email/confirm")
   @HttpCode(200)
+  @UseGuards(ConfirmThrottleGuard)
   async confirm(@Req() request: PublicRequest, @Body() body: unknown) {
     const parsed = parse(confirmBody, body);
     await this.mappers.confirmCode(request.headers.cookie, parsed.email, parsed.code);

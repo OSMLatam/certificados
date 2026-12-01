@@ -12,6 +12,7 @@ import type { MailSender } from "../mail/outbound-mail";
 const CODE_TTL_MS = 20 * 60 * 1000;
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const CODE_LIMIT = 5;
+const MAX_FAILED_ATTEMPTS = 5;
 
 export type MapperView = {
   osmId: string;
@@ -136,7 +137,10 @@ export class MapperService {
       orderBy: { createdAt: "desc" },
     });
     if (!pending || !sameHash(pending.codeHash, hashToken(code.trim()))) {
-      throw validationFailed([{ field: "code", message: "El código no es válido o ya caducó." }]);
+      if (pending) {
+        await this.recordFailedAttempt(pending.id);
+      }
+      throw invalidLinkCode();
     }
     const taken = await this.prisma.osmProfile.findFirst({ where: { email, NOT: { id: profile.id } } });
     if (taken) {
@@ -149,6 +153,19 @@ export class MapperService {
       this.prisma.osmProfile.update({ where: { id: profile.id }, data: { email, linkedAt: new Date() } }),
       this.prisma.osmEmailLinkCode.update({ where: { id: pending.id }, data: { consumedAt: new Date() } }),
     ]);
+  }
+
+  private async recordFailedAttempt(codeId: string): Promise<void> {
+    const updated = await this.prisma.osmEmailLinkCode.update({
+      where: { id: codeId },
+      data: { failedAttempts: { increment: 1 } },
+    });
+    if (updated.failedAttempts >= MAX_FAILED_ATTEMPTS) {
+      await this.prisma.osmEmailLinkCode.update({
+        where: { id: codeId },
+        data: { consumedAt: new Date() },
+      });
+    }
   }
 
   async me(cookieHeader: string | undefined): Promise<MapperView> {
@@ -190,6 +207,10 @@ export class MapperService {
 
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+function invalidLinkCode() {
+  return validationFailed([{ field: "code", message: "El código no es válido o ya caducó." }]);
 }
 
 function sameHash(stored: string, candidate: string): boolean {
