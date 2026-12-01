@@ -1,0 +1,431 @@
+# Manual de operación
+
+*Versión 1 · 30 de noviembre de 2026 · Para quien despliega y mantiene el servidor.*
+
+Este runbook es el de [certificados.osm.lat](https://certificados.osm.lat). Otro operador tiene que poder publicar una versión, respaldar y recuperar la instancia sin adivinar. La especificación sigue en [10 §8.1](./10-diseno-codigo-y-anexos.md#81-migraciones-rollback-y-alertas-ops--decisión-cerrada) y [05](./05-personalizacion-multi-instancia.md). Aquí están los comandos del servidor que está en producción.
+
+Las plantillas, el CSV y el panel están en el [manual del editor](./manual-editor.md). El texto jurídico del aviso lo redacta el operador; este manual solo dice dónde se publica.
+
+**En resumen:**
+
+1. El sitio sale por el túnel de Cloudflare hacia `http://127.0.0.1:8006`.
+2. Antes de cada actualización, respalda Postgres y MinIO juntos.
+3. Copia el código sin tocar `.env` ni el `docker-compose.yml` del servidor, y reconstruye con `--profile app`.
+4. El contenedor aplica las migraciones al arrancar. Si fallan, no queda `/ready`.
+5. Para volver atrás no hay `migrate down`: se restaura ese respaldo y el código anterior.
+
+---
+
+## 1. Qué hay en el servidor
+
+Directorio: `/home/certifs/certificados`. Compose de nombre `certificados`, perfil `app`. Los respaldos de mantenimiento van a `/home/certifs/backups`.
+
+```text
+Internet → Cloudflare (TLS) → túnel en este host → 127.0.0.1:8006
+              → contenedor web (nginx) → estáticos y proxy de /api, /health, /ready
+              → contenedor api (NestJS, Chromium, migrate al arrancar)
+              → postgres:16  (volumen certificados_postgres_data, sin puerto en el host)
+              → minio        (volumen certificados_minio_data, sin puerto en el host)
+              → redis:7      (sin volumen; solo la cola del job OSM)
+```
+
+| Servicio | Imagen | Cómo se publica |
+|----------|--------|-----------------|
+| `web` | build `docker/web.Dockerfile` | `127.0.0.1:8006` → 80. El túnel apunta ahí. |
+| `api` | build `docker/api.Dockerfile` | Solo en la red de Compose. `TRUST_PROXY=1`. |
+| `postgres` | `postgres:16-alpine` | Red interna. |
+| `minio` | `bitnamilegacy/minio` | Red interna. El cliente `mc` está en el contenedor. |
+| `redis` | `redis:7-alpine` | Red interna. No persiste datos. |
+
+Los puertos 80 y 8000–8005 del host ya los usan otros servicios. 5432 y 9000 no se publican. Postgres, MinIO y la API no se alcanzan desde fuera del servidor.
+
+No hay registro de imágenes. GitHub Actions prueba el código; la producción se **construye en el servidor** (`docker compose build`). `docker compose pull` no actualiza este sitio.
+
+El `docker-compose.yml` del repositorio es el de desarrollo (Postgres en el puerto 5434 del portátil). El del servidor es otro archivo y **no se sustituye** al publicar.
+
+AC3 (`INSTANCE=ac3`, `certificados.ac3.org.co`) usa el mismo código y otro servidor, otra base y otro bucket. Ese despliegue todavía no existe. La sección 16 dice en qué se aparta.
+
+---
+
+## 2. Secretos
+
+Viven en `/home/certifs/certificados/.env`. Ese archivo no está en git. Permisos actuales: `640`, grupo `maptimebogota`. El Compose de producción también tiene datos de Postgres; tampoco va al repositorio.
+
+Al arrancar en `NODE_ENV=production` el API se niega a salir si `SESSION_SECRET` contiene `change-me` o si las claves de MinIO siguen siendo `minioadmin`.
+
+Rotar un secreto es editar `.env` y recrear el API:
+
+```bash
+cd /home/certifs/certificados
+docker compose --profile app up -d --force-recreate --no-deps api
+```
+
+| Secreto | Efecto al rotarlo |
+|---------|-------------------|
+| `SESSION_SECRET` | Cierra las sesiones del panel. Las de `/me` usan el mismo secreto. |
+| `OSM_OAUTH_CLIENT_SECRET` | El login deja de funcionar hasta que coincida con la app registrada en OSM. |
+| `STORAGE_SECRET_KEY` | Tiene que coincidir con la contraseña con la que ya arrancó MinIO. Cambiarla en los dos sitios a la vez. |
+| `SMTP_PASS`, `TURNSTILE_SECRET_KEY` | Solo el canal que los usa. |
+
+Los colores `SITE_*` son configuración, no un secreto. El texto normal del sitio tiene que contrastar al menos 4,5:1 con el fondo. Si una marca no llega, se corrige en `.env` antes de dar el sitio por publicado.
+
+---
+
+## 3. Variables
+
+La lista completa y comentada es [`.env.example`](../.env.example). En producción importan estos grupos:
+
+| Grupo | Variables | Notas |
+|-------|-----------|--------|
+| Instancia | `INSTANCE=osm_lat`, `PUBLIC_BASE_URL=https://certificados.osm.lat` | El enlace de los correos sale de `PUBLIC_BASE_URL`. |
+| Base y objetos | `DATABASE_URL`, `STORAGE_*` | El API crea el bucket al arrancar si no existe. |
+| Panel | `SESSION_SECRET`, `OSM_OAUTH_*`, `SEED_ADMIN_OSM_*` | Sección 4 y 5. |
+| Mapper | `OSM_OAUTH_PUBLIC_REDIRECT_URI`, `MAPPER_SESSION_COOKIE_NAME` | No abre el panel. |
+| OSM | `OSM_API_BASE_URL`, `OSM_API_USER_AGENT`, `OSM_JOB_CRON`, `REDIS_URL` | Sección 12. |
+| Correo | `SMTP_*`, `MAIL_FROM_DEFAULT`, `MAIL_ALLOWED_DOMAINS` | Sección 11. |
+| Avisos | `OPS_ALERT_EMAIL`, `OPS_ALERT_INTERVAL_MINUTES`, `OPS_ALERT_PENDING_HOURS` | Sección 10. `SMTP_FROM` es el remitente de ese aviso. |
+| Privacidad | `PRIVACY_NOTICE_FILE`, `PRIVACY_CONTACT_EMAIL` | Canal ARCO. No usarlo como buzón de ops. |
+| Carga | `TRUST_PROXY=1`, `THROTTLE_*`, `PDF_CONCURRENCY=1` | Sección 13. |
+| Turnstile | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Las dos vacías: los formularios públicos siguen, y el API lo escribe en el log. Las dos con valor: el formulario exige el token. |
+
+---
+
+## 4. OAuth de OpenStreetMap
+
+Una sola aplicación en [openstreetmap.org/oauth2/applications](https://www.openstreetmap.org/oauth2/applications), permiso **solo** `read_prefs` (leer la identidad). Dos URI de redirección, tal cual:
+
+```text
+https://certificados.osm.lat/api/v1/admin/auth/osm/callback
+https://certificados.osm.lat/api/v1/public/auth/osm/callback
+```
+
+La primera entra al panel (`cert_session`). La segunda entra a `/me` (`cert_mapper_session`) y no crea usuarios del panel.
+
+`OSM_OAUTH_CLIENT_ID` y `OSM_OAUTH_CLIENT_SECRET` van al `.env`. El secreto de OSM se muestra una sola vez al registrar la app.
+
+---
+
+## 5. Primer administrador
+
+No hay contraseña local. En el primer login, quien coincida con `SEED_ADMIN_OSM_IDS` o con `SEED_ADMIN_OSM_USERNAMES` queda como administrador. El id numérico no cambia si la persona renombra la cuenta; el nombre tiene que coincidir con el display name actual.
+
+Cualquier otra cuenta puede entrar y ve que no tiene acceso, hasta que un administrador le asigne rol en el panel.
+
+---
+
+## 6. Publicar una versión
+
+Orden cerrado: respaldo pareado → código nuevo → reconstrucción (migrate al arrancar) → `/ready`. El respaldo está en la sección 8. Haz uno extra aunque el diario de hoy ya exista.
+
+Desde la máquina que tiene el repositorio, sin reemplazar secretos ni el Compose del servidor:
+
+```bash
+rsync -rl --omit-dir-times --delete \
+  --exclude .env --exclude '.env.*' --exclude node_modules/ \
+  --exclude dist/ --exclude build/ --exclude coverage/ \
+  --exclude .pnpm-store/ --exclude .git/ --exclude .trunk/ \
+  --exclude docker-compose.yml --exclude '*.log' \
+  ./ usuario@servidor:/home/certifs/certificados/
+```
+
+En el servidor, el árbol tiene que seguir siendo legible para el grupo `maptimebogota`. Luego se reconstruye:
+
+```bash
+cd /home/certifs/certificados
+find . -mindepth 1 -path './.trunk' -prune -o -exec chgrp maptimebogota {} +
+find . -mindepth 1 -path './.trunk' -prune -o -exec chmod g+rX {} +
+docker compose --profile app up -d --build
+```
+
+Al arrancar, `docker/api-entrypoint.sh` ejecuta, en este orden:
+
+1. `prisma migrate deploy`
+2. `prisma/seed.ts` (roles, documentos de Colombia y, en osm.lat, las insignias de actividad que aún no existan)
+3. el proceso del API
+
+No hay migraciones hacia atrás. Si `migrate deploy` falla, el contenedor no pasa el healthcheck, `web` no toma el relevo y `/ready` no responde 200. Seed de catálogos corre en **cada** arranque; es un upsert. Un país o un rol nuevo se agrega en el YAML de `docs/anexos/seed/`, se publica y se reconstruye. No hace falta un seed a mano aparte.
+
+Comprobación:
+
+```bash
+curl -fsS http://127.0.0.1:8006/health
+curl -fsS http://127.0.0.1:8006/ready
+curl -fsS https://certificados.osm.lat/ready
+```
+
+`/health` solo dice que el proceso vive. `/ready` exige Postgres y MinIO. Hoy no incluye Redis: la cola puede estar caída y `/ready` seguir en 200. El job nocturno, en ese caso, no corre.
+
+`/ready` en 200 se ve así (el bloque `software` identifica el producto, no la instancia):
+
+```json
+{ "status": "ok", "checks": { "database": "up", "storage": "up" }, "instance": "osm_lat" }
+```
+
+Logs del arranque: `docker compose --profile app logs --tail 100 api`.
+
+---
+
+## 7. Volver atrás
+
+No se usa `migrate down`. Se restaura el par Postgres + MinIO de **antes** de esa actualización y se reconstruye el código de esa misma versión. Un código nuevo contra una base vieja, o al revés, deja de coincidir el esquema con los PDF.
+
+1. Detén el API para que no escriba durante el restore (sección 9).
+2. Restaura el `.dump` y el tar del bucket.
+3. Vuelve a dejar en `/home/certifs/certificados` el código de esa versión, sin tocar `.env` ni el Compose.
+4. `docker compose --profile app up -d --build`.
+5. `/ready` en 200 y un permalink `issued` conocido abre su PDF. Si el PDF falta, el respaldo de MinIO no es el de esa base: no regeneres certificados `issued`.
+
+---
+
+## 8. Respaldos
+
+Cada día, y otra vez antes de publicar. Los dos archivos son un par: el `pg_dump` y el bucket del mismo momento. Retención de al menos 14 días. Copia cifrada **fuera** de este host (otro disco o servidor). El volumen de v1.0 cabe en pocos GB.
+
+En este servidor no hay un cron instalado. Los comandos de abajo son los que hay que programar. Postgres acepta `pg_dump` desde dentro del contenedor. MinIO se lee con `mc`, que ya está en la imagen; las claves salen del entorno del contenedor y no se escriben en el comando.
+
+```bash
+cd /home/certifs/certificados
+mkdir -p /home/certifs/backups
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+bucket=$(sed -n 's/^STORAGE_BUCKET=//p' .env)
+
+docker compose --profile app exec -T postgres \
+  pg_dump -U certificados -d certificados -Fc \
+  > "/home/certifs/backups/certificados-osm_lat-${stamp}.dump"
+
+docker compose --profile app exec -T minio sh -c \
+  "mc alias set local http://127.0.0.1:9000 \"\$MINIO_ROOT_USER\" \"\$MINIO_ROOT_PASSWORD\" >/dev/null \
+   && mc mirror --overwrite local/${bucket} /tmp/bucket-export \
+   && tar -C /tmp/bucket-export -cf - ." \
+  > "/home/certifs/backups/minio-osm_lat-${stamp}.tar"
+```
+
+Cifra los dos archivos antes de sacarlos del host y borra el texto plano cuando la copia externa esté verificada:
+
+```bash
+gpg --symmetric --cipher-algo AES256 "/home/certifs/backups/certificados-osm_lat-${stamp}.dump"
+gpg --symmetric --cipher-algo AES256 "/home/certifs/backups/minio-osm_lat-${stamp}.tar"
+```
+
+Para conservar 14 días de pares ya cifrados:
+
+```bash
+find /home/certifs/backups -type f -mtime +14 \( -name '*.gpg' -o -name '*.dump' -o -name '*.tar' \) -delete
+```
+
+Los volúmenes de Postgres y MinIO tienen que estar en disco cifrado. Confírmalo en el host (`lsblk` / LUKS). La aplicación no cifra columnas: si lo hiciera, la búsqueda dejaría de funcionar.
+
+Redis no se respalda. Si el contenedor se recrea, el job de la noche siguiente se vuelve a programar al arrancar.
+
+---
+
+## 9. Restaurar
+
+Para el API, para que no escriba a media restauración. Postgres y MinIO siguen en marcha.
+
+```bash
+cd /home/certifs/certificados
+docker compose --profile app stop api web
+```
+
+Base (formato custom, el de la sección 8):
+
+```bash
+docker compose --profile app exec -T postgres \
+  pg_restore --clean --if-exists --no-owner -U certificados -d certificados \
+  < /home/certifs/backups/certificados-osm_lat-FECHA.dump
+```
+
+Bucket. `FECHA` es el mismo sello que el del `.dump`. El nombre del bucket sale de `STORAGE_BUCKET` en `.env`.
+
+```bash
+bucket=$(sed -n 's/^STORAGE_BUCKET=//p' .env)
+docker compose --profile app cp /home/certifs/backups/minio-osm_lat-FECHA.tar minio:/tmp/minio.tar
+docker compose --profile app exec -T minio sh -c \
+  "rm -rf /tmp/restore && mkdir -p /tmp/restore \
+   && tar -C /tmp/restore -xf /tmp/minio.tar \
+   && mc alias set local http://127.0.0.1:9000 \"\$MINIO_ROOT_USER\" \"\$MINIO_ROOT_PASSWORD\" >/dev/null \
+   && mc mirror --overwrite /tmp/restore local/${bucket}"
+```
+
+```bash
+docker compose --profile app start api
+docker compose --profile app start web
+curl -fsS http://127.0.0.1:8006/ready
+```
+
+Abre un `/c/{slug}` que ya estuviera `issued` y descarga el PDF. Si la base volvió y el objeto no, no lances otra emisión: recupera el tar correcto.
+
+---
+
+## 10. Avisos
+
+No hay Prometheus ni `/metrics`. El API revisa solo, cada `OPS_ALERT_INTERVAL_MINUTES` (60 por defecto).
+
+Escribe en el log `OPS_ALERT` y, si hay `OPS_ALERT_EMAIL`, `SMTP_HOST` y `SMTP_FROM`, manda un correo. El remitente es `SMTP_FROM`, no `MAIL_FROM_DEFAULT`. El destinatario no es `PRIVACY_CONTACT_EMAIL`.
+
+Avisa si pasa alguna de estas cosas:
+
+| Señal | Condición |
+|-------|-----------|
+| Ready | Postgres o MinIO no responden |
+| `failed` | Hay certificados en `failed` |
+| Pending atascado | `pending` con intentos de emisión y el último intento más viejo que `OPS_ALERT_PENDING_HOURS` (24) |
+
+No avisa un `pending` que nadie ha abierto (`issue_attempts = 0`): la emisión es perezosa. No repite el mismo aviso antes de 24 horas, salvo que suba el número de `failed` o de atascados. El cuerpo trae conteos y la frase «revisar la ficha del evento / retry-issue». No incluye nombres, documentos ni correos de titulares.
+
+```bash
+docker compose --profile app logs api | grep OPS_ALERT
+```
+
+---
+
+## 11. Correo
+
+Un SMTP por instancia. Secretos solo en `.env`.
+
+| Uso | Remitente |
+|-----|-----------|
+| Enlace del certificado y código de `/me` | `MAIL_FROM_DEFAULT`. En osm.lat: `State of the Map Latam <state@osmlatam.org>`. El evento puede poner otro nombre, otra dirección y un Reply-To. |
+| Aviso de la sección 10 | `SMTP_FROM` |
+
+`MAIL_ALLOWED_DOMAINS` en osm.lat es `osmlatam.org,osm.lat`. Cada dominio de esa lista necesita SPF y DKIM del proveedor **antes** de usarse. Sin eso, el correo cae en spam o lo rechazan.
+
+Sin `SMTP_HOST` o sin un remitente permitido, el botón «Enviar enlace» queda deshabilitado con el texto «Falta configurar el correo de salida».
+
+El reenvío es el mismo botón. Tope: 1 cada 15 minutos por certificado y 50 por hora. Cada envío deja `audit_log` `certificate_send_link`. No hay ingesta de rebotes. Si no llega, se mira el registro del proveedor y se corrige el email (`pending`) o se revoca y se da de alta de nuevo (`issued`).
+
+---
+
+## 12. Redis y el job de insignias OSM
+
+Solo osm.lat. Con `REDIS_URL` vacío no hay job nocturno; un editor igual puede pulsar «Evaluar» en el panel.
+
+Con Redis, el cron `OSM_JOB_CRON` (por defecto `0 3 * * *`, 03:00 UTC) evalúa insignias `osm_api` de perfiles con correo vinculado. La antigüedad, los changesets y las trazas salen de `GET /api/0.6/user/{id}`. Los días mapeando, el diario, los amigos y las notas se otorgan con el CSV.
+
+La API de OSM no acepta el nombre en `/user/{nombre}`: ese camino es solo el id numérico. El CSV con `osm_username` resuelve el id por las tablas locales o por un changeset, de a una consulta con una pausa corta. Un lote grande tarda. Hace falta el user-agent de `OSM_API_USER_AGENT`.
+
+Redis no tiene volumen. Recrear el contenedor no borra insignias ya emitidas; la programación del cron vuelve al arrancar el API.
+
+---
+
+## 13. PDF, límites y saturación
+
+`PDF_CONCURRENCY=1`. El tamaño previsto es 50–200 certificados por evento en un host compartido. No lo subas sin más RAM: Chromium se come el servidor.
+
+`TRUST_PROXY=1` porque Cloudflare está delante. En 0, el límite de búsqueda contaría a todo el mundo como la misma IP.
+
+Tras `PDF_MAX_ISSUE_ATTEMPTS` (5) el certificado queda `failed` y no vuelve a lanzar Chromium hasta que un editor use «reintentar» en la ficha. Síntoma de saturación: varios `failed` a la vez y Chromium en los logs del API. Se bajan las emisiones, no se sube la concurrencia.
+
+`/file` de un certificado `pending` o `failed` responde 409. No hay botón de «emitir todos» ni ZIP de PDF.
+
+---
+
+## 14. Objetos huérfanos en MinIO
+
+El PDF se escribe en el bucket y **después** se guarda la fila. Si el segundo paso falla, puede quedar un objeto bajo `certs/` sin fila en `stored_files`.
+
+La limpieza es manual. Solo se borra un objeto que cumpla las tres cosas: prefijo `certs/`, sin fila en `stored_files`, y `LastModified` de más de 24 horas. Un PDF `issued` o `revoked` no se toca: el permalink tiene que seguir abriéndolo.
+
+```bash
+cd /home/certifs/certificados
+docker compose --profile app exec -T postgres \
+  psql -U certificados -d certificados -c "COPY (SELECT storage_key FROM stored_files) TO STDOUT" \
+  > /tmp/stored-keys.txt
+
+bucket=$(sed -n 's/^STORAGE_BUCKET=//p' .env)
+docker compose --profile app exec -T minio sh -c \
+  "mc alias set local http://127.0.0.1:9000 \"\$MINIO_ROOT_USER\" \"\$MINIO_ROOT_PASSWORD\" >/dev/null \
+   && mc ls --recursive --json local/${bucket}/certs/"
+```
+
+Compara las claves. Borra una a una con `mc rm`, nunca el prefijo entero.
+
+---
+
+## 15. Privacidad y ARCO
+
+El aviso público es el archivo `PRIVACY_NOTICE_FILE`. El placeholder del repositorio no sirve en producción: cada instancia publica el suyo. El correo de contacto de esa página es `PRIVACY_CONTACT_EMAIL`.
+
+Quien pide corrección o supresión escribe a ese correo. Hay que verificar la identidad antes de tocar datos. No hay formulario de auto-baja.
+
+| Pedido | Qué hacer |
+|--------|-----------|
+| Rectificar un `pending` | Editar en el panel. |
+| Rectificar un `issued` | Revocar y dar de alta de nuevo. El PDF emitido no se edita. |
+| Suprimir | Un administrador llama `POST /api/v1/admin/participants/{id}/erase`. |
+
+El acceso a `/c/` se guarda en `permalink_access_log` sin IP. No hay un job que lo purgue. Cada tanto, con el API en marcha:
+
+```bash
+docker compose --profile app exec -T postgres \
+  psql -U certificados -d certificados \
+  -c "DELETE FROM permalink_access_log WHERE accessed_at < now() - interval '90 days';"
+```
+
+Restaurar un evento oculto (no hay botón en el panel):
+
+```sql
+UPDATE events SET deleted_at = NULL, updated_at = now() WHERE id = '<event-uuid>';
+```
+
+---
+
+## 16. Instancia AC3
+
+Mismo código, otro host, otro `.env`, otra base, otro bucket. `INSTANCE=ac3`. No emite insignias de actividad OSM ni usa el job de Redis.
+
+Antes de cargar titulares, `/privacy` tiene que tener el texto real (Ley 1581), no el placeholder. El pie legal, el folio y los firmantes se configuran en el panel. El respaldo y el restore son los de las secciones 8 y 9, con otro nombre de archivo para no mezclarlos con osm.lat.
+
+---
+
+## 17. Cuentas repetidas
+
+Informe de solo lectura. No corrige filas. Lista, por evento, correos o documentos compartidos por personas distintas. Termina con código 0 aunque haya repeticiones. Dentro del contenedor las variables ya están cargadas:
+
+```bash
+cd /home/certifs/certificados
+docker compose --profile app exec -T -w /app/apps/api api \
+  node --import tsx scripts/check-participant-identity.ts
+```
+
+Quien opere revisa la lista a mano.
+
+---
+
+## 18. Vaciar los datos de eventos
+
+Comando de mantenimiento, no una migración (una migración correría también en AC3). Borra eventos, sedes, participantes, certificados, plantillas, archivos, aserciones y clases `event_role`, y deja el `audit_log` en una sola fila `data_reset`. Conserva usuarios del panel y sus sesiones, el catálogo de roles, la configuración, el emisor de insignias, los datos legales y `_prisma_migrations`. En AC3 además pone `instance_legal.last_folio` en 0. En osm.lat no toca ese contador.
+
+No se puede deshacer desde la aplicación. Hay que restaurar el `pg_dump` y, si hacen falta los PDF, los objetos listados en el `.txt`. Sin `--instance` igual a `INSTANCE` y sin `--confirm=BORRAR-DATOS-DE-EVENTOS` solo imprime el conteo.
+
+Ensayo:
+
+```bash
+cd /home/certifs/certificados
+mkdir -p /home/certifs/backups
+docker compose --profile app run --rm --no-deps --user 0 \
+  -v /home/certifs/backups:/backups \
+  -w /app/apps/api \
+  api npm run maintenance:reset-event-data -- --backup-dir=/backups --instance=osm_lat
+```
+
+El definitivo agrega la confirmación. Antes escribe el `pg_dump` y la lista de claves de MinIO. Si uno de los dos falla, no borra.
+
+```bash
+docker compose --profile app run --rm --no-deps --user 0 \
+  -v /home/certifs/backups:/backups \
+  -w /app/apps/api \
+  api npm run maintenance:reset-event-data -- \
+  --backup-dir=/backups --instance=osm_lat --confirm=BORRAR-DATOS-DE-EVENTOS
+```
+
+Restaurar ese respaldo es el `pg_restore` de la sección 9. Los objetos de MinIO que el comando ya borró no vuelven con el dump: se reponen desde el `.txt` y una copia del bucket.
+
+---
+
+## 19. Qué no está en este manual
+
+- Diseñar plantillas y cargar un CSV: [manual del editor](./manual-editor.md).
+- El texto legal definitivo del aviso. El repo solo exige que `/privacy` exista y no mienta sobre el tratamiento.
+- Una búsqueda parcial de nombres OSM. El nombre tiene que ser el completo; un prefijo no lista cuentas.

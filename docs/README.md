@@ -34,7 +34,7 @@ Especificación de producto **v1.0** del sistema de **certificados de evento** y
 | [08 — Datos legales AC3](./08-datos-legales-ac3-plantilla.md) | Config instancia + capas `legal.*` |
 | [09 — Plan de implementación](./09-plan-de-implementacion.md) | Stack, 3 fases (cerradas en osm.lat), pruebas (§11) |
 | [10 — Diseño de código](./10-diseno-codigo-y-anexos.md) | Monorepo, módulos Nest, ENV, health, **seguridad/abuso/carga (§10)**, CSV/seeds |
-| [11 — Manuales (outline)](./11-manuales-ops-y-usuario.md) | Runbook ops (outline F3) + enlaces a manual editor y `/help` |
+| [11 — Manuales](./11-manuales-ops-y-usuario.md) | Índice: [runbook](./ops.md), manual del editor y `/help` |
 | [Manual del editor](./manual-editor.md) | Cómo crear un evento, la plantilla y los participantes |
 
 ---

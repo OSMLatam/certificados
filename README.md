@@ -38,7 +38,8 @@ En paralelo, **AC3** —capítulo local de la OpenStreetMap Foundation (OSMF) en
 
 - **[Manual del editor](./docs/manual-editor.md)** — crear eventos, plantillas y participantes (con capturas).
 - [Ayuda pública](https://certificados.osm.lat/help) — para quien busca su certificado (`/help`).
-- [Outline de ops y usuario](./docs/11-manuales-ops-y-usuario.md) — runbook (SMTP, OAuth, backups, ARCO).
+- [Manual de operación](./docs/ops.md) — publicar, respaldar y restaurar el servidor.
+- [Índice de manuales](./docs/11-manuales-ops-y-usuario.md) — runbook, editor y ayuda pública.
 
 ## Documentación
 
@@ -54,7 +55,8 @@ En paralelo, **AC3** —capítulo local de la OpenStreetMap Foundation (OSMF) en
 - [Datos legales AC3 y plantilla](./docs/08-datos-legales-ac3-plantilla.md)
 - [Plan de implementación — 3 fases](./docs/09-plan-de-implementacion.md)
 - [Diseño de código y anexos](./docs/10-diseno-codigo-y-anexos.md)
-- [Manuales — outline](./docs/11-manuales-ops-y-usuario.md)
+- [Manual de operación](./docs/ops.md)
+- [Manuales](./docs/11-manuales-ops-y-usuario.md)
 
 **Estado:** producto v1.0; **fases 1–3 implementadas** en osm.lat (noviembre 2026). La spec sigue siendo la referencia de comportamiento; el plan por fases documenta cómo se construyó.
 

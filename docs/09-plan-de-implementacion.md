@@ -301,7 +301,7 @@ Contratos detallados se generan en Fase 1 (OpenAPI en `apps/api/openapi.yaml`).
 | F3.9 | Filas de audit de jobs OSM (`osm_job_run`, `admin_user_id` NULL) + import awardees; dashboard HU-7.2 (métricas) |
 | F3.10 | Seed BadgeClass OSM según catálogo [06 §5.1](./06-open-badges.md) |
 | F3.11 | Tests integración OSM (mocks + opcional live) |
-| F3.12 | Manual/README operación ([11](./11-manuales-ops-y-usuario.md)): backup **BD + MinIO** off-host, orden migrate, `OPS_ALERT_EMAIL`, SMTP reputación, secrets |
+| F3.12 | Manual de operación **entregado** en [ops.md](./ops.md): backup **BD + MinIO** off-host, orden migrate, `OPS_ALERT_EMAIL`, SMTP reputación, secrets |
 
 ### 4.2. Historias de usuario incluidas
 
