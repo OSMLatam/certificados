@@ -84,7 +84,7 @@ Son los textos que cambian en cada certificado. Los botones de la izquierda los 
 
 **Ancho máximo.** Si lo dejas vacío, el texto sale en una sola línea, como las plantillas que ya estaban guardadas. Si escribes un ancho, en píxeles del lienzo, el texto se parte por palabras y no se sale de esa medida. Las líneas respetan la alineación (izquierda, centro o derecha). Si aun así no cabe, la letra baja hasta el **tamaño mínimo**. Si tampoco cabe, la última línea termina en «…». **Líneas máximas** es 1 cuando no indicas otra cosa. Al agregar **Actividad**, el ancho queda en 1500, en dos líneas, con letra mínima de 20. Al agregar **Nombre de la persona**, el ancho queda en 1500, en una línea, con letra mínima de 32. Una plantilla ya guardada no cambia hasta que edites esa capa. Con la capa seleccionada, el lienzo muestra una guía punteada de ese ancho. La vista previa usa la misma medida que el PDF.
 
-**Guarda** cuando termines. Para quitar un campo que no necesitas, selecciónalo y usa **Quitar …**.
+**Guarda** cuando termines. **Vista previa** genera el PDF con datos de ejemplo (nombre «Nombre del participante», documento «CC 123456789», rol «Asistente») y lo muestra en el editor. El folio y la fecha de expedición salen como —. Para quitar un campo que no necesitas, selecciónalo y usa **Quitar …**.
 
 > **Consejos:**
 > - Si el fondo ya dice el rol, el nombre del evento o la fecha, quita esos campos para que no salgan repetidos.
@@ -209,7 +209,11 @@ Sirve cuando los certificados ya existen como PDF, por ejemplo si se imprimieron
 Cada fila de la hoja necesita su PDF en el ZIP, y cada PDF del ZIP necesita su fila. Si falta o sobra uno, no se importa nada y la plataforma dice cuál. Si el lote entra, el aviso cuenta las dos cosas, por ejemplo «Se importaron 33 participantes, 44 certificados.». La plataforma guarda el PDF tal cual: lo que descarga la persona es idéntico al que subiste.
 
 ## 9. Corregir o revocar un certificado
-Los datos de un participante no se editan desde el panel, y un certificado emitido nunca cambia. Para corregir un nombre o un documento: **revoca** el certificado y **carga de nuevo** a la persona con los datos correctos. Por eso conviene revisar bien la lista **antes de publicar**.
+**Editar persona** cambia el nombre, el correo o el documento mientras el certificado está pendiente o falló. Si cambia el nombre, también cambia en las insignias que todavía no se han publicado. Un certificado ya emitido no se reescribe.
+
+**Reemitir** sirve para corregir a alguien que ya tiene el certificado emitido. Revoca los emitidos de esa persona, crea otros pendientes y deja en el anterior el dato `replaced_by_certificate_id`. La página pública del viejo dice «Reemplazado por» y enlaza el nuevo. La insignia del reemplazo se publica cuando ese certificado pasa a emitido.
+
+Un pregenerado que, al editar o reemitir, queda sin archivo muestra en la ficha «Falta subir el archivo».
 
 **Para revocar:** haz clic en **Revocar** junto al certificado. Se abre un aviso. Escribe el motivo si quieres (queda en la auditoría, no se publica) y confirma con **Revocar certificado**. El campo se llama **Motivo (opcional)**. El aviso dice que la acción no se puede deshacer, que el certificado dejará de descargarse y que su página dirá que fue revocado.
 
@@ -231,6 +235,7 @@ Si se retiró un evento por error, solo quien administra el servidor puede recup
 - La página pública del certificado **no muestra el correo** y muestra el documento enmascarado (por ejemplo, «CC ******0103»).
 - No hay un listado público de participantes: para encontrar un certificado hay que conocer el correo o el documento de su titular.
 - Si alguien pide corregir o borrar sus datos, debe escribir al correo de contacto que aparece en `/privacy`. Un administrador lo atiende.
+- **Suprimir datos** (solo un administrador) deja el nombre «Titular suprimido», un correo `erased-…@erased.invalid` y revoca los certificados con motivo de supresión. Esas filas dejan de salir en la búsqueda. La auditoría de esa persona queda sin el nombre, el correo y el documento.
 - No subas a la plataforma más datos de los necesarios, y no compartas los archivos de participantes por chat.
 
 ## 12. Para administradores

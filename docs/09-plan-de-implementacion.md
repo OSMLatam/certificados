@@ -33,11 +33,10 @@ Estas decisiones cierran los huecos que quedaban abiertos en la especificación 
 | Captcha búsqueda | **Cloudflare Turnstile** (Fase 3) | Anti-abuso adicional; no reemplaza throttle |
 | Email | **Nodemailer** + SMTP | F3: enlace `/c/` + códigos HU-10.5 (Must osm.lat). F1: solo si `OPS_ALERT_EMAIL` |
 | Contenedores | **Docker Compose** (dev/prod) | F1: API+web+Postgres+MinIO; Redis desde F3 |
-| CI | **GitHub Actions** | Lint, test, build imagen Docker |
-| Tests API | **Jest** + **Supertest** | Unitarios + integración HTTP |
-| Tests web | **Vitest** + Testing Library | Componentes React |
-| BD de test | **PostgreSQL** (contenedor en CI) | Integración con Prisma |
-| E2E (opcional) | **Playwright** | Fase 3 — flujos admin/público |
+| CI | **GitHub Actions** | PostgreSQL 16, MinIO, `prisma migrate deploy`, `pnpm lint`, `pnpm test` |
+| Tests API y web | **node:test** | `src/**/*.spec.ts` en `apps/api` y `apps/web` |
+| Tests compartidos | **Vitest** | `packages/shared` |
+| BD de test | **PostgreSQL** (servicio de CI o local) | Integración con Prisma |
 
 ### 1.2. Reglas de negocio cerradas
 
@@ -467,13 +466,13 @@ Cada fase **debe incluir tests** antes de darse por cerrada. Los criterios de ac
 
 | Capa | Herramienta |
 |------|-------------|
-| API unit + integración | **Jest** (incluido en NestJS) + **Supertest** |
-| Web componentes | **Vitest** + **React Testing Library** |
-| Accesibilidad (páginas públicas) | **axe** (Vitest o Playwright) — 0 serious/critical en `/` y `/c/` |
-| BD test | PostgreSQL en Docker (`docker-compose.test.yml` o servicio CI) |
+| API (unitario e integración) | **node:test**, `node --import tsx --test --test-concurrency=1 src/**/*.spec.ts` |
+| Web | **node:test** sobre `apps/web/src/{admin,editor,audit}` |
+| Paquete compartido | **Vitest** (`pnpm --filter @certificados/shared test`) |
+| BD test | PostgreSQL 16, local o como servicio de CI |
 | OSM APIs (por métrica) | **Mocks** en CI; test live manual opcional |
-| Puppeteer PDF | Test de integración con HTML fixture (no comparar pixels) |
-| CI | `pnpm test` en GitHub Actions antes de build |
+| Puppeteer PDF | Integración que exige que el buffer empiece por `%PDF` y, con Poppler, que el texto tenga el nombre de ejemplo |
+| CI | `.github/workflows/ci.yml`: Postgres, MinIO, migraciones, seed, bucket, `pnpm lint` y `pnpm test`. Chrome en `/usr/bin/google-chrome`. Sin `SMTP_HOST` |
 
 ### 11.3. Pruebas por fase
 
@@ -564,12 +563,12 @@ Cada fase **debe incluir tests** antes de darse por cerrada. Los criterios de ac
 ### 11.4. Convenciones en el repo
 
 ```text
-apps/api/src/**/*.spec.ts      # unitarios NestJS
-apps/api/test/**/*.e2e-spec.ts # integración API (Supertest)
-apps/web/src/**/*.test.tsx     # unitarios React
+apps/api/src/**/*.spec.ts       # node:test (unitario e integración)
+apps/web/src/**/*.spec.ts       # node:test
+packages/shared/src/**/*.spec.ts # Vitest
 ```
 
-Comando raíz: `pnpm test` (ejecuta API + web). CI falla si tests fallan.
+Comando raíz: `pnpm test` (shared, API y web). CI falla si lint o tests fallan.
 
 ### 11.5. Cobertura mínima orientativa
 

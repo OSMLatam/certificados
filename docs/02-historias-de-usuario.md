@@ -107,8 +107,8 @@ Preferencias “hacer público/privado mi perfil” = [evolución futura](./01-v
 1. Formulario público **mínimo**: identificador obligatorio — **correo** **o** (**país** + tipo de documento + número). País obligatorio cuando se busca por documento.
 2. **No** se pide año, evento ni sede para buscar.
 3. Resultado: lista unificada de credenciales del titular:
-   - Certificados `/c/{slug}` (evento, rol, fecha, estado).
-   - Badges `/b/{slug}` (logro, fecha, estado).
+   - Certificados `/c/{slug}` (evento, rol, fecha, estado). Un `revoked` se muestra marcado «Revocado», o «Reemplazado por» con enlace al certificado nuevo si tiene `replaced_by_certificate_id`. `data_erasure` no aparece.
+   - Badges `/b/{slug}` (logro, fecha, estado). La búsqueda **por correo** incluye las insignias OSM del perfil vinculado a ese correo. La búsqueda por documento no.
 4. Varios roles en el mismo evento → varias filas.
 5. Varios eventos/años → todos en la misma respuesta.
 6. Si no hay coincidencias: **mensaje genérico** (“No encontramos credenciales con esos datos”); no confirmar si el documento existe en el sistema.
@@ -609,7 +609,7 @@ Preferencias “hacer público/privado mi perfil” = [evolución futura](./01-v
 1. Cada acción del catálogo cerrado ([03 §5.2](./03-modelo-de-datos.md#52-audit_log)) escribe **una** fila en `audit_log` en la **misma transacción** que el efecto. Fallo al auditar → **500** y rollback: el cambio no se aplica.
 2. **Solo rol `admin`:** `GET /api/v1/admin/audit-log` paginado (quién, cuándo, `action`, entidad, `metadata`; filtros `action`, `from`, `to`). Editor → **403**. Sin CSV público ni API anónima.
 3. Pantalla `/admin/audit` **F1** (tabla simple). F2 añade filas de revocar / erase / legal; F3, jobs e import awardees.
-4. `metadata` **sin** `doc_number` completo, contraseñas ni CSV crudo. IP = la del **admin** (panel, tras `TRUST_PROXY`), no del titular; no aplica `LOG_REDACT_IP` de permalinks.
+4. `metadata` **sin** nombre, correo ni documento completos, sin contraseñas y sin CSV crudo. `participant_update` guarda qué campos cambiaron; el correo, si se anota, va como `a**@dominio` y el documento como `***1234`. La supresión enmascara la metadata de auditoría de esa persona y de sus certificados. IP = la del **admin** (panel, tras `TRUST_PROXY`), no del titular; no aplica `LOG_REDACT_IP` de permalinks.
 5. **Sin purga automática** en v1.0 (a diferencia de `permalink_access_log`, 90 días). Conservación = backups de BD.
 6. Jobs F3 pueden escribir con `admin_user_id` NULL y `metadata.source=job`.
 
@@ -699,8 +699,9 @@ Ver [08-datos-legales-ac3-plantilla.md](./08-datos-legales-ac3-plantilla.md) y [
 3. Efectos de `erase` (atómico a nivel de ese participante):
    - `erased_at` / `erased_by` en `participants`; `full_name` → `Titular suprimido`; `email` → `erased-{id}@erased.invalid` (libera el correo original para un alta futura); documento NULL.
    - Todos sus certificados: `revoked` si no lo estaban; `revoke_reason` = `data_erasure`; **borrar** el objeto MinIO y dejar `/file` sin binario; `/c/` muestra revocado **sin** nombre ni documento.
-   - Badges `event_role` vinculados: `revoked`.
+   - Badges `event_role` vinculados: `revoked`, y `recipient_name` vacío.
    - Fuera de búsqueda pública por el email/documento anteriores.
+   - La metadata de auditoría de esa persona y de sus certificados queda enmascarada.
    - Borrar filas de `permalink_access_log` de esos certificados.
    - `audit_log`: acción `participant_erase` ([HU-7.5](#hu-75--audit-log-de-acciones-sensibles)).
 4. El slug **no** se recicla.
@@ -811,7 +812,7 @@ Ver [06-open-badges.md](./06-open-badges.md).
 **Criterios de aceptación:**
 
 1. CSV: **`osm_username` obligatorio**; `osm_id` opcional (+ opcional `earned_at`, `evidence_url`).
-2. En el import: resolver `osm_username` → `osm_id` vía API OSM; persistir ambos en `osm_profiles`. Si la fila trae `osm_id` y no coincide con el resuelto → rechazar la fila (informe de error). Username inexistente → error de fila.
+2. En el import: resolver `osm_username` → `osm_id` vía API OSM; persistir ambos en `osm_profiles`. Si la fila trae `osm_id` y el username no es el nombre actual ni un nombre anterior conocido de ese id, **rechazar la fila**: un `osm_id` mal escrito no entrega la insignia a otra persona. Username inexistente → error de fila.
 3. Idempotente: no duplicar assertion para mismo **osm_id** + BadgeClass.
 4. Informe de filas emitidas / ya existentes / error.
 5. Botón **Descargar plantilla** (CSV de ejemplo) en la pantalla de import.
@@ -899,7 +900,7 @@ Ver [06-open-badges.md](./06-open-badges.md).
 1. `osm_id` es clave de identidad; UNIQUE NOT NULL en `osm_profiles`.
 2. `osm_username` no es UNIQUE; se actualiza al sincronizar con API OSM.
 3. Import CSV: **`osm_username` obligatorio**; `osm_id` opcional. Resolver username → `osm_id` en el momento del import y persistir ambos.
-4. Si el CSV trae `osm_id` y no coincide con el resuelto desde username → error de fila.
+4. Si el CSV trae `osm_id` y el username no es el actual ni uno guardado en `previous_usernames` (o el `osm_username` de admin de ese id) → error de fila. El `osm_id` no gana por sí solo.
 5. Badges (`badge_assertions`) referencian **`osm_profile_id`**, nunca username suelto.
 6. Tras renombrado OSM, el mismo `osm_id` conserva todos los badges; la UI muestra username actual.
 

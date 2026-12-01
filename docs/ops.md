@@ -289,7 +289,7 @@ Un SMTP por instancia. Secretos solo en `.env`.
 | Enlace del certificado y código de `/me` | `MAIL_FROM_DEFAULT`. En osm.lat: `State of the Map Latam <state@osmlatam.org>`. El evento puede poner otro nombre, otra dirección y un Reply-To. |
 | Aviso de la sección 10 | `SMTP_FROM` |
 
-`MAIL_ALLOWED_DOMAINS` en osm.lat es `osmlatam.org,osm.lat`. Cada dominio de esa lista necesita SPF y DKIM del proveedor **antes** de usarse. Sin eso, el correo cae en spam o lo rechazan.
+`MAIL_ALLOWED_DOMAINS` en osm.lat es `osmlatam.org,osm.lat`. Cada dominio de esa lista necesita SPF, DKIM y DMARC del proveedor **antes** de usarse. Sin eso, el correo cae en spam o lo rechazan. Al enviar, el API vuelve a comprobar el dominio: una dirección guardada que ya no está permitida no sale.
 
 Sin `SMTP_HOST` o sin un remitente permitido, el botón «Enviar enlace» queda deshabilitado con el texto «Falta configurar el correo de salida».
 
@@ -351,9 +351,9 @@ Quien pide corrección o supresión escribe a ese correo. Hay que verificar la i
 
 | Pedido | Qué hacer |
 |--------|-----------|
-| Rectificar un `pending` | Editar en el panel. |
-| Rectificar un `issued` | Revocar y dar de alta de nuevo. El PDF emitido no se edita. |
-| Suprimir | Un administrador llama `POST /api/v1/admin/participants/{id}/erase`. |
+| Rectificar un `pending` o `failed` | **Editar persona** en la ficha del evento. Cambia nombre, correo o documento. El nombre nuevo se copia a las insignias que siguen `pending`. |
+| Rectificar un `issued` | **Reemitir**. Revoca los emitidos, crea certificados `pending` y deja `replaced_by_certificate_id` en el anterior. El PDF viejo no se reescribe. La insignia nueva se publica cuando el reemplazo pasa a `issued`. |
+| Suprimir | Un administrador usa **Suprimir datos** en la ficha (o `POST /api/v1/admin/participants/{id}/erase`). El nombre queda «Titular suprimido», el correo `erased-{id}@erased.invalid`, los certificados se revocan con motivo `data_erasure` y `recipient_name` de sus insignias queda vacío. La auditoría de esa persona se enmascara. |
 
 El acceso a `/c/` se guarda en `permalink_access_log` sin IP. No hay un job que lo purgue. Cada tanto, con el API en marcha:
 

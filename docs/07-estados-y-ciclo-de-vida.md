@@ -72,7 +72,7 @@ stateDiagram-v2
 | `pending` | Existe; metadata no-crawler puede emitir | **409** en `/file` hasta `issued` | Sí |
 | `issued` | Activo | Sí | Sí |
 | `failed` | Página “no se pudo generar”; metadata **no** lanza Puppeteer | **409** en `/file` | Sí, marcado no generado |
-| `revoked` | Muestra revocación | No (o solo metadatos) | Sí, marcado revocado — **salvo** `data_erasure` (HU-8.4): fuera de búsqueda |
+| `revoked` | Muestra revocación | No (o solo metadatos) | Sí, marcado «Revocado». Si hay `replaced_by_certificate_id`, «Reemplazado por» con enlace. `data_erasure` queda fuera |
 
 ### Política de emisión (definida)
 
@@ -81,8 +81,8 @@ stateDiagram-v2
 3. **`issued_at`:** timestamp del paso a `issued` (primera metadata no-crawler **exitosa**). En AC3 es también la **fecha de expedición** del pie legal (`legal.issue_date`; [08 §2.6](./08-datos-legales-ac3-plantilla.md)). Se captura **antes** del render y se persiste el mismo instante; un render fallido no la escribe.
 4. **Modo `generated`:** al pasar a `issued` se renderiza el PDF (Puppeteer), **put a MinIO y después** update en Postgres (nunca `issued` sin objeto; [10 §4.2.2](./10-diseno-codigo-y-anexos.md)), y en AC3 se escribe `legal_snapshot` desde `instance_legal` **y** se incrusta en el PDF. En AC3 el `folio` se **reserva antes del render** ([08 §2.4](./08-datos-legales-ac3-plantilla.md)); `legal.issue_date` usa el `issued_at` capturado para ese intento exitoso ([08 §2.6](./08-datos-legales-ac3-plantilla.md)). Transición con **lock por certificado** (ver [10 §4.2.1](./10-diseno-codigo-y-anexos.md)). **Alta:** si no hay plantilla de rol ni default, **rechazar** (no crear `pending`). Ver §3.1.
 5. **Modo `pregenerated`:** el archivo ya está en storage desde el upload; al pasar a `issued` se fija `issued_at` y, en AC3, se reserva `folio` (si aún era NULL) y se escribe el `legal_snapshot` (sin re-render ni tocar el archivo). Un pregenerado sin archivo es error de import, no de emisión.
-6. **Revocación del certificado:** `POST /api/v1/admin/certificates/{id}/revoke`, motivo opcional, editor o admin. Aplica desde `pending`, `issued` o `failed`. El permalink deja de ofrecer el archivo y oculta los datos personales. Un certificado con `folio` **conserva** ese número (no se recicla; igual que el `slug`). `POST /api/v1/admin/badges/{id}/revoke` sigue en la fase 2.
-7. **PDF:** inmutable tras `issued`. **Corrección:** revocar + alta nueva (nuevo slug); no regenerar ni editar el emitido. Restore operativo de desastre = backup pareado BD + MinIO (manual de operación).
+6. **Revocación del certificado:** `POST /api/v1/admin/certificates/{id}/revoke`, motivo opcional, editor o admin. Aplica desde `pending`, `issued` o `failed`. El permalink deja de ofrecer el archivo y oculta los datos personales. Un certificado con `folio` **conserva** ese número (no se recicla; igual que el `slug`). `POST /api/v1/admin/badges/{id}/revoke` revoca solo la insignia.
+7. **PDF:** inmutable tras `issued`. **Editar persona** corrige metadatos de un `pending` o `failed` y el `recipient_name` de las insignias que siguen `pending`. **Reemitir** revoca los emitidos, crea reemplazos `pending` y guarda `replaced_by_certificate_id`. La insignia del reemplazo se publica al pasar ese certificado a `issued`. Restore operativo de desastre = backup pareado BD + MinIO (manual de operación).
 8. **Soft-delete del evento:** no cambia el estado del certificado; `/c/{slug}` sigue resolviendo.
 9. **Edición en `pending` y `failed`:** permitida (metadatos / reemplazo de alta) en F1+; no aplica a `issued`/`revoked`. Un `failed` se puede borrar y volver a dar de alta. Corregir el *layout* de la plantilla (mismo `template_id`) y luego `retry-issue` es el camino cuando el fondo/fuente estaba roto.
 10. **Crawlers / OG:** la metadata puede devolver estado `pending` o `failed` y datos mínimos para preview **sin** llamar a `transitionToIssued`.

@@ -78,15 +78,15 @@ Detalle: [`docs/09-plan-de-implementacion.md`](./docs/09-plan-de-implementacion.
 
 ## Pruebas
 
-Cada fase incluyó tests unitarios e de integración. Resumen:
+Las pruebas corren con el runner de Node y con Vitest, contra PostgreSQL y MinIO reales en la integración.
 
-| Tipo | Herramienta | Qué cubre |
-|------|-------------|-----------|
-| **Unitarios** | Jest (API), Vitest (web) | Dominio, parsers CSV, estados, layout, reglas |
-| **Integración** | Jest + Supertest + PostgreSQL de test | API, Prisma, permalink/búsqueda/emisión, badges, jobs (mocks) |
-| **E2E** (opcional) | Playwright | Flujos críticos admin + público |
+| Paquete | Herramienta | Qué cubre |
+|---------|-------------|-----------|
+| `apps/api` | `node:test` (`node --import tsx --test`) | Servicios, reglas y pruebas de integración (Prisma, permalink, búsqueda, emisión, badges, correo) |
+| `apps/web` | `node:test` | Páginas de admin, editor y auditoría |
+| `packages/shared` | Vitest | Layout, tokens y validaciones compartidas |
 
-CI (GitHub Actions): lint + tests + build Docker en cada push/PR.
+En cada push y pull request, GitHub Actions levanta PostgreSQL 16 y MinIO, aplica las migraciones y el seed, crea el bucket, y ejecuta `pnpm lint` y `pnpm test`. El job instala Chrome y Poppler porque varias pruebas generan un PDF y leen su texto. No hay SMTP en esa corrida.
 
 Detalle: [`docs/09-plan-de-implementacion.md` §11](./docs/09-plan-de-implementacion.md) y [`docs/04-flujos-funcionales.md` §10–11](./docs/04-flujos-funcionales.md).
 

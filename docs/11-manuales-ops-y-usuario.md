@@ -40,13 +40,13 @@ Objetivo: organizar un evento piloto sin leer toda la especificación.
 2. **Login** — “Iniciar sesión con OSM”; pantalla sin acceso.
 3. **Crear evento** — `draft` / `active`; evento `generated` se crea en `draft` y **no** se activa sin plantilla default; qué pasa al desactivar (`active`→`draft`: sale de búsqueda, permalinks vivos).
 4. **Sedes** — 0 / 1 / N; inferencia; sede = texto en certificado, no identidad.
-5. **Plantilla visual** — fondo, capas, preview; A4 @ 150 DPI; fuentes abiertas. El lienzo **no** es totalmente accesible con teclado (HU-1.6); la paleta sí.
+5. **Plantilla visual** — fondo, capas; A4 @ 150 DPI; fuentes abiertas. **Vista previa** pide el PDF real con datos de ejemplo (el folio y la fecha de expedición salen como —). El lienzo **no** es totalmente accesible con teclado (HU-1.6); la paleta sí.
 6. **Participantes** — alta individual; CSV atómico (todo o nada) + incremental; plantilla descargable. El correo puede ir vacío si la fila trae país, tipo y número. Sin correo ni documento, el lote no se importa. Un mismo correo con cédulas distintas tampoco.
-7. **Pregenerados** — 1:1 y sheet+ZIP; CSV↔ZIP 1:1 (falta/sobrante tumba el lote); rol ∈ `allowed_roles`; mismas reglas atómicas.
+7. **Pregenerados** — 1:1 y sheet+ZIP; CSV↔ZIP 1:1 (falta/sobrante tumba el lote); rol ∈ `allowed_roles`; mismas reglas atómicas. Si al editar o reemitir queda sin archivo, la ficha dice «Falta subir el archivo».
 8. **Multi-rol** — una fila/certificado por rol.
 9. **Permalinks** — cómo compartir `/c/{slug}`; emisión lazy; **no** hay ZIP de PDFs ni “emitir todos”; si hace falta papel el día del evento, imprimir **pregenerados** fuera y luego subirlos. Verificación = sitio oficial + SHA-256 del archivo (no “firma digital” de la rúbrica); `/file` pending/failed → 409. **F3:** botón enviar/reenviar enlace (tope 15 min). Si no llega el correo: no hay magia de rebotes; copiar el permalink o corregir el email.
 10. **Búsqueda pública** — qué ve el titular (sin listar por evento).
-11. **Revocación del certificado** — botón en la ficha del evento. El diálogo avisa que no se puede deshacer y pide un motivo opcional. **Corrección de emitidos = revocar + alta nueva** (no editar PDF). En `pending`/`failed` también se puede corregir o usar `retry-issue`. La revocación del badge queda para la fase 2.
+11. **Revocación y reemisión** — **Revocar** en la ficha, con motivo opcional. El certificado deja de descargarse y su página dice que fue revocado. **Reemitir** revoca los emitidos de esa persona, crea reemplazos `pending` y guarda `replaced_by_certificate_id`. El badge del reemplazo sigue `pending` hasta que el certificado nuevo pase a `issued`. En `pending`/`failed` se puede corregir con **Editar persona** o usar `retry-issue`. Revocar solo la insignia es `POST …/badges/{id}/revoke`.
 12. **Emisión fallida (F1)** — listado en ficha del evento; umbral `PDF_MAX_ISSUE_ATTEMPTS`; no relanzar Chromium en `failed`.
 13. **Legal AC3 (F2)** — pantalla admin; capas `legal.*` y `legal.signer.{n}.*` (hasta 8 slots); folio global; pie legal = ciudad + `issued_at` (≠ fecha del evento) + disclaimer de participación (editable; snapshot).
 14. **Badges OSM (F3, osm.lat)** — BadgeClass, import awardees, job (visión de editor).
@@ -57,7 +57,7 @@ UPDATE events SET deleted_at = NULL, updated_at = now() WHERE id = '<event-uuid>
 ```
 
 Sin pantalla ni API de restore en v1.0.
-16. **Datos del titular** — ARCO: el titular escribe a `PRIVACY_CONTACT_EMAIL`; el **admin** ejecuta HU-8.4. No hay botón de auto-baja. Rectificar emitido = revocar + alta nueva.
+16. **Datos del titular** — ARCO: el titular escribe a `PRIVACY_CONTACT_EMAIL`. **Editar persona** corrige nombre, correo y documento de un `pending` o `failed` y, si cambia el nombre, el de las insignias aún no emitidas. **Suprimir datos** (solo admin) deja el nombre «Titular suprimido», el correo `erased-{id}@erased.invalid`, el motivo `data_erasure` y vacía `recipient_name`. No hay auto-baja. Un emitido se rectifica con **Reemitir**, no editando el PDF.
 17. **Audit log (solo admin)** — `/admin/audit`: quién cambió roles, importó CSV/ZIP, reintentó emisión o revocó un certificado. Las horas se muestran en hora de Bogotá. En F2 también erase y PATCH legal. El editor no lo ve.
 
 ### 3.2. No incluir

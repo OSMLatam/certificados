@@ -134,6 +134,8 @@ flowchart TD
 | Ver permalink `/c/` o `/b/` si lo conozco | API pública de listados masivos |
 | Admin autenticado: listar por evento | Scraping / barrido de slugs sin rate limit |
 
+Un certificado `revoked` sigue en la lista, marcado «Revocado». Si tiene `replaced_by_certificate_id`, la fila dice «Reemplazado por» y enlaza el certificado nuevo. `revoke_reason = data_erasure` no se lista. La búsqueda por correo añade las insignias OSM del perfil con ese correo vinculado; la búsqueda por documento no.
+
 Tras **supresión ARCO** (`erased_at`): la búsqueda por el email/documento antiguos **no** devuelve filas. `/c/` del slug sigue resolviendo como revocado, sin PII.
 
 ### Abuso, bots y carga del servidor
@@ -282,9 +284,15 @@ Editor/Admin POST /api/v1/admin/certificates/{id}/revoke
   → GET /c/{slug} muestra estado revocado (sin PDF)
   → API verify → { valid: false, reason: "revoked" }
 
-Corrección de emitido:
-  → revocar (arriba) + alta nueva del participante/rol (nuevo slug)
-  → NO hay PATCH ni regeneración del PDF issued
+Corrección de un pending o failed:
+  → Editar persona (nombre, correo, documento)
+  → el nombre nuevo se copia a badge_assertions.recipient_name de las insignias pending
+
+Corrección de un issued (Reemitir):
+  → revoca los emitidos y crea certificados pending
+  → el revocado guarda replaced_by_certificate_id
+  → la insignia del reemplazo queda pending hasta que ese certificado pase a issued
+  → NO se regenera el PDF issued
 
 Badge OSM (u otro) sin certificado:
   → POST /api/v1/admin/badges/{id}/revoke

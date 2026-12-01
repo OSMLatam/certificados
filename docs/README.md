@@ -83,7 +83,7 @@ Especificación de producto **v1.0** del sistema de **certificados de evento** y
 ## Próximos pasos
 
 1. Desplegar la instancia **AC3** cuando existan servidor, DNS y aviso `/privacy` real.
-2. Validar con eventos reales (piloto osm.lat / SotM Colombia) y reputación SMTP (SPF/DKIM).
+2. Validar con eventos reales (piloto osm.lat / SotM Colombia) y reputación SMTP (SPF, DKIM y DMARC).
 3. Evolución post-v1.0 según [01 §11](./01-vision-y-alcance.md#11-evolución-futura-post-v10) (OB 3.0, etc.), sin reabrir el plan F1–F3.
 
 ---

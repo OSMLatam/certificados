@@ -324,7 +324,8 @@ Capas `legal.*` solo en plantillas AC3; valores desde config de instancia. Detal
 | issued_at | TIMESTAMPTZ | Primera emisión / activación. En AC3 alimenta el token `legal.issue_date` (pie legal; ≠ `event_date`). |
 | folio | INT | NULL; **solo AC3**. Consecutivo **global de la instancia** (no se reinicia por evento ni por año). Se **reserva** al primer intento de `transitionToIssued` (antes del render). osm.lat: siempre NULL. Ver [08 §2.4](./08-datos-legales-ac3-plantilla.md). |
 | revoked_at | TIMESTAMPTZ | NULL |
-| revoke_reason | TEXT | NULL |
+| revoke_reason | TEXT | NULL. `data_erasure` saca el certificado de la búsqueda pública. |
+| replaced_by_certificate_id | UUID FK NULL | Lo escribe **Reemitir**: el certificado revocado apunta al reemplazo `pending`. La búsqueda pública lo muestra como «Reemplazado por». |
 | legal_snapshot | JSONB | NULL; copia de `instance_legal` (incl. `issue_city`, `disclaimer`) + firmantes + `folio` + `issued_at` al pasar a `issued` (solo AC3; **ambos** modos). En `generated` también se incrusta en el PDF. |
 | created_at | TIMESTAMPTZ | |
 | updated_at | TIMESTAMPTZ | |
@@ -397,7 +398,7 @@ Registro persistente de **acciones sensibles** del panel ([HU-7.5](./02-historia
 | entity_type | VARCHAR(50) NOT NULL | Recurso (`admin_user`, `event`, `certificate`, `participant`, `badge_assertion`, `instance_legal`, `badge_class`). |
 | entity_id | UUID NOT NULL | |
 | ip_address | INET NULL | IP del **admin** (panel, tras `TRUST_PROXY`). No es la del titular. No aplica `LOG_REDACT_IP` de permalinks. |
-| metadata | JSONB NOT NULL | Default `{}`. Sin `doc_number` completo, contraseñas, CSV crudo ni PII de titulares. |
+| metadata | JSONB NOT NULL | Default `{}`. Sin nombre, correo ni documento completos, sin contraseñas y sin CSV crudo. Correo enmascarado `a**@dominio`; documento `***` y los últimos 4. `erase` reescribe la metadata de esa persona y de sus certificados. |
 | created_at | TIMESTAMPTZ NOT NULL | |
 
 **Índices:** `(created_at DESC)`, `(action, created_at DESC)`, `(entity_type, entity_id)`.
@@ -421,7 +422,7 @@ No hay fila por cada PATCH de título de evento ni por alta individual de partic
 | `event_status_change` | PATCH `status` del evento | `event` | `old_status`, `new_status` |
 | `event_soft_delete` | Soft-delete del evento | `event` | |
 | `participant_csv_import` | CSV participantes **aceptado** | `event` | `row_count`, `filename` (basename) |
-| `participant_update` | Se completa el correo o el documento que faltaba | `participant` | `fields` (`email` y/o `document`; sin el valor). No pide migración: `action` es VARCHAR(50). |
+| `participant_update` | Se completa un dato que faltaba, o **Editar persona** cambia nombre, correo o documento | `participant` | `fields`. Correo y documento, si se anotan, van enmascarados (`a**@dominio`, `***1234`). El nombre solo figura como campo. |
 | `participant_search` | `GET …/participants/search` | `admin_user` | `q`, `eventId`, `roleCode`, `status`, `includeWithdrawn`, `resultCount`. No guarda las filas. `entity_id` es quien buscó. |
 | `pregenerated_import` | Import sheet+ZIP **aceptado** | `event` | `row_count`, `filename` |
 | `certificate_retry_issue` | `POST …/retry-issue` | `certificate` | `previous_attempts` |
@@ -543,6 +544,7 @@ Identidad OSM **estable por `osm_id`**. El username puede cambiar; otro mapper p
 | id | UUID PK | |
 | osm_id | BIGINT UNIQUE NOT NULL | ID numérico OSM (openstreetmap.org) |
 | osm_username | VARCHAR(255) NOT NULL | Nombre **actual** (actualizable) |
+| previous_usernames | TEXT[] | Nombres anteriores de este `osm_id`. Un CSV puede citar uno de ellos; un username ajeno no. |
 | osm_username_updated_at | TIMESTAMPTZ | Última sync con API OSM |
 | email | VARCHAR(255) | NULL hasta HU-10.5; UNIQUE parcial cuando NOT NULL |
 | linked_at | TIMESTAMPTZ | NULL; cuándo se verificó el vínculo email ↔ osm_id |
@@ -594,7 +596,7 @@ Códigos de un solo uso para verificar posesión del email.
 | badge_class_id | UUID FK | |
 | certificate_id | UUID FK | NULL; set si `event_role` — **única** FK del vínculo certificado↔badge |
 | osm_profile_id | UUID FK | NULL; set si `osm_activity` |
-| recipient_name | VARCHAR(255) | Snapshot nombre mostrado |
+| recipient_name | VARCHAR(255) | Nombre mostrado. En una insignia `pending` se actualiza al editar el nombre de la persona. `erase` lo deja vacío. Una insignia `issued` conserva el nombre de la emisión. |
 | evidence_url | VARCHAR(500) | `/c/slug`, perfil OSM, etc. |
 | evidence_metadata | JSONB | Snapshot métricas en emisión |
 | status | ENUM | `pending`, `issued`, `revoked` |
@@ -745,7 +747,7 @@ mapper_ejemplo;;;
 | Columna | Obligatorio | Notas |
 |---------|-------------|-------|
 | osm_username | **Sí** | Nombre OSM actual; poca gente conoce su id numérico |
-| osm_id | No | Si viene, debe coincidir con el resuelto desde username; si no, se obtiene vía API en el import |
+| osm_id | No | Si viene y no corresponde al username actual ni a un nombre anterior conocido, la fila se rechaza. Si no viene, se obtiene vía API en el import |
 | earned_at | No | Default = now |
 | evidence_url | No | Default = perfil OSM por **username** actual (`/user/{osm_username}`) |
 
