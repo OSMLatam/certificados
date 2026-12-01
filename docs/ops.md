@@ -43,7 +43,7 @@ No hay registro de imágenes. GitHub Actions prueba el código; la producción s
 
 El `docker-compose.yml` del repositorio es el de desarrollo (Postgres en el puerto 5434 del portátil). El del servidor es otro archivo y **no se sustituye** al publicar.
 
-AC3 (`INSTANCE=ac3`, `certificados.ac3.org.co`) usa el mismo código y otro servidor, otra base y otro bucket. Ese despliegue todavía no existe. La sección 16 dice en qué se aparta.
+AC3 (`INSTANCE=ac3`, `certificados.ac3.org.co`) usa el mismo código, otra base y otro bucket. Hoy corre en este mismo host, en `/home/certifs/certificados-ac3`, proyecto Compose `certificados-ac3`, y publica solo `127.0.0.1:8007`. El túnel de Cloudflare hacia ese puerto lo configura quien administra el dominio. La sección 16 dice en qué se aparta.
 
 ---
 
@@ -174,21 +174,16 @@ La página pública `/status` muestra el mismo resultado en español, con un tex
 
 ### status.osm.lat
 
-En el repositorio [OSMLatam/status](https://github.com/OSMLatam/status) (Upptime), agrega dos sitios en `.upptimerc.yml`:
+El sitio [status.osm.lat](https://status.osm.lat) sale del repositorio [OSMLatam/status](https://github.com/OSMLatam/status). No es Upptime. La lista vive en `public/urls.cfg`, una línea `Nombre=https://…` por servicio. El workflow `health-check` pide la URL cada 30 minutos y la da por buena si el código es 200, 202, 301, 302 o 307. No lee el cuerpo, así que no puede ver `"degraded": true`.
 
-```yaml
-sites:
-  - name: Certificados listo
-    url: https://certificados.osm.lat/ready
-    expectedStatusCodes:
-      - 200
-  - name: Certificados estado
-    url: https://certificados.osm.lat/status
-    expectedStatusCodes:
-      - 200
+`Certificados` sigue apuntando a la portada. Además:
+
+```text
+Certificados-listo=https://certificados.osm.lat/ready
+Certificados-estado=https://certificados.osm.lat/status
 ```
 
-El esquema de Upptime no lee el cuerpo de la respuesta. `/ready` ya traduce una caída esencial en 503, así que ese monitor se pone rojo solo cuando la base o el almacenamiento fallan. Un opcional caído deja el HTTP en 200 y `"degraded": true` en el JSON. Si la versión de Upptime que use el repositorio permite una comprobación de contenido, márcalo degradado cuando aparezca `"degraded": true`. Si no la permite, el monitor de `/ready` sigue verde y la página `/status` es la que muestra el componente en rojo.
+`/ready` responde 503 cuando caen la base o el almacenamiento, y ese monitor se pone rojo. Un opcional caído deja el HTTP en 200; el detalle se lee en `/status`.
 
 Logs del arranque: `docker compose --profile app logs --tail 100 api`.
 
@@ -402,9 +397,25 @@ UPDATE events SET deleted_at = NULL, updated_at = now() WHERE id = '<event-uuid>
 
 ## 16. Instancia AC3
 
-Mismo código, otro host, otro `.env`, otra base, otro bucket. `INSTANCE=ac3`. No emite insignias de actividad OSM ni usa el job de Redis.
+Mismo código, otro directorio, otro `.env`, otra base y otro bucket. `INSTANCE=ac3`. No hay Redis: no emite insignias de actividad OSM ni corre el trabajo nocturno.
 
-Antes de cargar titulares, `/privacy` tiene que tener el texto real (Ley 1581), no el placeholder. El pie legal, el folio y los firmantes se configuran en el panel. El respaldo y el restore son los de las secciones 8 y 9, con otro nombre de archivo para no mezclarlos con osm.lat.
+Hoy está en este host:
+
+| | osm.lat | AC3 |
+| --- | --- | --- |
+| Directorio | `/home/certifs/certificados` | `/home/certifs/certificados-ac3` |
+| Proyecto Compose | `certificados` | `certificados-ac3` |
+| Origen local | `127.0.0.1:8006` | `127.0.0.1:8007` |
+| URL pública | `https://certificados.osm.lat` | `https://certificados.ac3.org.co` |
+
+El túnel de Cloudflare de AC3 debe enviar el dominio a `http://127.0.0.1:8007`. En la aplicación OAuth de OpenStreetMap hay que registrar, además de las de osm.lat:
+
+```text
+https://certificados.ac3.org.co/api/v1/admin/auth/osm/callback
+https://certificados.ac3.org.co/api/v1/public/auth/osm/callback
+```
+
+Antes de cargar titulares, `/privacy` tiene que tener el texto real (Ley 1581), no el placeholder. El pie legal, el folio y los firmantes se configuran en el panel. El respaldo y el restore son los de las secciones 8 y 9, con el nombre `certificados-ac3` y archivos `certificados-ac3-FECHA`, para no mezclarlos con osm.lat.
 
 ---
 
