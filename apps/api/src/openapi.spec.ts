@@ -23,7 +23,7 @@ describe("openapi", () => {
     assert.equal(document.info.contact?.url, "https://github.com/OSMLatam/certificados");
   });
 
-  it("covers the phase 1 routes and leaves later phases out", () => {
+  it("covers phase 1 routes and the phase 2 and 3 routes that shipped", () => {
     const paths = Object.keys(document.paths);
     for (const required of [
       "/health",
@@ -40,11 +40,30 @@ describe("openapi", () => {
       "/api/v1/public/search",
       "/api/v1/public/certificates/{slug}",
       "/api/v1/public/certificates/{slug}/file",
+      "/api/v1/admin/events/{id}/participants/{participantId}",
+      "/api/v1/admin/events/{id}/participants/{participantId}/reissue",
+      "/api/v1/admin/participants/search",
+      "/api/v1/admin/participants/{id}/erase",
+      "/api/v1/admin/certificates/{id}/send-link",
+      "/api/v1/admin/instance/legal",
+      "/api/v1/admin/badges/{id}/revoke",
+      "/api/v1/public/badges/{slug}",
+      "/api/v1/verify/c/{slug}",
+      "/api/v1/verify/b/{slug}",
+      "/badges/issuer.json",
+      "/badges/revocations.json",
+      "/badges/classes/{id}",
+      "/badges/assertions/{uuid}",
+      "/api/v1/admin/osm-badges",
+      "/api/v1/admin/osm-badges/import",
+      "/api/v1/admin/osm-badges/sync/{id}",
+      "/api/v1/public/badges/osm",
+      "/api/v1/public/me",
+      "/api/v1/public/me/link-email",
+      "/api/v1/public/me/link-email/confirm",
     ]) {
       assert.equal(paths.includes(required), true, required);
     }
-    const later = paths.filter((item) => /badge|legal|send-link|\/me/.test(item) && item !== "/api/v1/admin/auth/me");
-    assert.deepEqual(later, []);
   });
 
   it("gives every operation a unique id", () => {

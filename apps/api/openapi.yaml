@@ -4,9 +4,8 @@ info:
   version: 0.1.0
   summary: API de certificados de evento. El título es el software, no la marca de la instancia.
   description: |
-    Contrato de la fase 1. Las páginas HTML (`/`, `/c/{slug}`, `/b/{slug}`, `/privacy`, `/about`, `/robots.txt`)
+    Contrato de las fases 1, 2 y 3. Las páginas HTML (`/`, `/c/{slug}`, `/b/{slug}`, `/privacy`, `/about`, `/help`, `/me`, `/osm`, `/robots.txt`)
     y los JSON de Open Badges (`/badges/`) se sirven junto a esta API y se describen en docs/06 y docs/08.
-    El envío por correo queda fuera.
   license:
     name: MIT
     url: https://opensource.org/license/mit
@@ -27,6 +26,10 @@ tags:
   - name: Admin Templates
   - name: Admin Certificates
   - name: Public
+  - name: Open Badges
+  - name: Admin Badges
+  - name: Admin Legal
+  - name: Admin OSM
   - name: Health
 paths:
   /health:
@@ -1030,6 +1033,411 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /api/v1/admin/events/{id}/participants/{participantId}:
+    patch:
+      tags: [Admin Participants]
+      operationId: updateParticipant
+      summary: Corrige los datos de una persona en el evento
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+        - name: participantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Persona actualizada. La auditoría guarda los campos, no los valores completos.
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/admin/events/{id}/participants/{participantId}/reissue:
+    post:
+      tags: [Admin Participants]
+      operationId: reissueParticipant
+      summary: Revoca los certificados emitidos y crea reemplazos pendientes
+      description: El badge del reemplazo queda pending hasta que el certificado nuevo pase a issued.
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+        - name: participantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Certificados reemitidos. El anterior queda revoked y apunta a replaced_by_certificate_id.
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/admin/participants/search:
+    get:
+      tags: [Admin Participants]
+      operationId: searchParticipants
+      summary: Busca personas en el panel
+      security:
+        - session: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Coincidencias. El editor ve correo y documento enmascarados.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/admin/participants/{id}/erase:
+    post:
+      tags: [Admin Participants]
+      operationId: eraseParticipant
+      summary: Suprime los datos personales de una persona
+      description: Solo admin. Nombre «Titular suprimido», correo erased-{id}@erased.invalid, revocación data_erasure.
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Datos suprimidos y certificados revocados.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/admin/certificates/{id}/send-link:
+    post:
+      tags: [Admin Certificates]
+      operationId: sendCertificateLink
+      summary: Envía el enlace del certificado por correo
+      description: Reserva el envío antes de mandar el mensaje. Un certificado, como máximo, cada 15 minutos.
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/CertificateId"
+      responses:
+        "200":
+          description: Correo aceptado por el SMTP.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: El correo de salida no está configurado.
+  /api/v1/admin/events/{id}/templates/{templateId}/preview:
+    post:
+      tags: [Admin Templates]
+      operationId: previewTemplate
+      summary: PDF de la plantilla con datos de ejemplo
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+        - $ref: "#/components/parameters/TemplateId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [layout]
+              properties:
+                layout:
+                  type: object
+      responses:
+        "200":
+          description: PDF de vista previa. No se guarda.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/admin/instance/legal:
+    get:
+      tags: [Admin Legal]
+      operationId: getInstanceLegal
+      summary: Datos legales de la instancia AC3
+      security:
+        - session: []
+      responses:
+        "200":
+          description: Razón social, firmantes y folio.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: La instancia no es AC3.
+    patch:
+      tags: [Admin Legal]
+      operationId: patchInstanceLegal
+      summary: Actualiza los datos legales
+      security:
+        - session: []
+      responses:
+        "200":
+          description: Datos guardados. Escribe instance_legal_patch.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/admin/badges/{id}/revoke:
+    post:
+      tags: [Admin Badges]
+      operationId: revokeBadge
+      summary: Revoca una insignia sin revocar el certificado
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Insignia revocada.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/public/badges/{slug}:
+    get:
+      tags: [Public]
+      operationId: getBadge
+      summary: Metadatos públicos de una insignia emitida
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          description: Insignia visible.
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/verify/c/{slug}:
+    get:
+      tags: [Public]
+      operationId: verifyCertificate
+      summary: Verificación máquina de un certificado
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          description: Resultado de verificación.
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/verify/b/{slug}:
+    get:
+      tags: [Public]
+      operationId: verifyBadge
+      summary: Verificación máquina de una insignia
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          description: Resultado de verificación.
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /badges/issuer.json:
+    get:
+      tags: [Open Badges]
+      operationId: getBadgeIssuer
+      summary: Issuer Open Badges 2.0
+      responses:
+        "200":
+          description: Documento issuer.
+  /badges/revocations.json:
+    get:
+      tags: [Open Badges]
+      operationId: getBadgeRevocations
+      summary: Lista de revocación
+      responses:
+        "200":
+          description: revocationList.
+  /badges/classes/{id}:
+    get:
+      tags: [Open Badges]
+      operationId: getBadgeClass
+      summary: BadgeClass
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Clase de insignia.
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /badges/assertions/{uuid}:
+    get:
+      tags: [Open Badges]
+      operationId: getBadgeAssertion
+      summary: Assertion
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Assertion. Revocada responde 200 con revoked.
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/admin/osm-badges:
+    get:
+      tags: [Admin OSM]
+      operationId: listOsmBadgeClasses
+      summary: Clases de insignia de actividad OSM
+      security:
+        - session: []
+      responses:
+        "200":
+          description: Catálogo.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Admin OSM]
+      operationId: createOsmBadgeClass
+      summary: Crea una clase de actividad OSM
+      security:
+        - session: []
+      responses:
+        "201":
+          description: Clase creada.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/admin/osm-badges/{id}:
+    patch:
+      tags: [Admin OSM]
+      operationId: updateOsmBadgeClass
+      summary: Actualiza una clase de actividad OSM
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Clase actualizada.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/admin/osm-badges/import:
+    post:
+      tags: [Admin OSM]
+      operationId: importOsmAwardees
+      summary: Importa awardees por CSV
+      description: Si osm_id y osm_username no corresponden, la fila se rechaza, salvo un nombre anterior conocido.
+      security:
+        - session: []
+      parameters:
+        - name: classId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Informe de filas emitidas, omitidas y con error.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/admin/osm-badges/sync/{id}:
+    post:
+      tags: [Admin OSM]
+      operationId: syncOsmBadgeClass
+      summary: Evalúa la regla OSM de una clase
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Informe del job.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/public/badges/osm:
+    post:
+      tags: [Public]
+      operationId: searchOsmBadges
+      summary: Busca insignias de actividad por osm_id o username
+      responses:
+        "200":
+          description: Insignias de ese usuario, o el mensaje genérico.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/public/me:
+    get:
+      tags: [Public]
+      operationId: mapperAccount
+      summary: Certificados e insignias de la sesión OSM
+      description: No lista certificados de eventos retirados.
+      responses:
+        "200":
+          description: Vista de la cuenta vinculada, o sin vínculo.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/public/me/link-email:
+    post:
+      tags: [Public]
+      operationId: requestEmailLinkCode
+      summary: Pide el código de vínculo del correo
+      description: Si no hay SMTP, responde en español y no guarda el código.
+      responses:
+        "200":
+          description: Código enviado.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: El correo de salida no está configurado.
+  /api/v1/public/me/link-email/confirm:
+    post:
+      tags: [Public]
+      operationId: confirmEmailLinkCode
+      summary: Confirma el código de vínculo
+      description: Cinco intentos fallidos invalidan el código. Hay límite por IP y por perfil.
+      responses:
+        "200":
+          description: Correo vinculado.
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 components:
   securitySchemes:
     session:
@@ -1716,6 +2124,17 @@ components:
         venueName:
           type: string
           nullable: true
+        badgeSlug:
+          type: string
+          nullable: true
+        replacedBySlug:
+          type: string
+          nullable: true
+          description: Certificado que reemplaza a uno revocado. La búsqueda lo muestra como «Reemplazado por».
+        kind:
+          type: string
+          enum: [certificate, osm_badge]
+          description: Un osm_badge solo aparece en la búsqueda por correo, si ese correo está vinculado.
     SearchResult:
       type: object
       required: [message, items]
