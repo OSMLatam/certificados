@@ -22,6 +22,7 @@ async function bootstrap(): Promise<void> {
     exclude: [
       { path: "health", method: RequestMethod.GET },
       { path: "ready", method: RequestMethod.GET },
+      { path: "status", method: RequestMethod.GET },
       { path: "robots.txt", method: RequestMethod.GET },
       { path: "c/:slug", method: RequestMethod.GET },
       { path: "b/:slug", method: RequestMethod.GET },

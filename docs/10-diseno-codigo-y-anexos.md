@@ -341,16 +341,23 @@ Plantilla completa: [`.env.example`](../.env.example) en la **raíz** del reposi
 | Ruta | Tipo | Comprueba | Uso |
 |------|------|-----------|-----|
 | `GET /health` | Liveness | Proceso vivo | Docker `healthcheck` |
-| `GET /ready` | Readiness | PostgreSQL + MinIO ping (+ Redis si Fase 3) | Tráfico / deploy |
+| `GET /ready` | Readiness | PostgreSQL y MinIO obligatorios; Redis, SMTP, OSM, job y Turnstile informan degradación | Tráfico / deploy |
+| `GET /status` | Página pública | El mismo resultado, en español | Personas |
 
 Respuesta ejemplo:
 
 ```json
 {
   "status": "ok",
+  "degraded": false,
   "checks": {
     "database": "up",
-    "storage": "up"
+    "storage": "up",
+    "redis": "up",
+    "smtp": "up",
+    "osm_api": "up",
+    "osm_job": "up",
+    "turnstile": "not_configured"
   },
   "instance": "osm_lat",
   "software": {
@@ -362,7 +369,7 @@ Respuesta ejemplo:
 ```
 
 - `version` del producto vive en `software.version` (no duplicar en la raíz).
-- `redis` en `/ready` solo si el despliegue incluye Fase 3 (BullMQ); en F1/F2 omitir.
+- Un chequeo opcional en `down` deja `/ready` en 200 con `degraded: true`. `not_configured` no degrada. El detalle operativo está en [ops.md](./ops.md).
 - `instance` = despliegue (`INSTANCE`); `software` = producto/código. Política: [05 §10](./05-personalizacion-multi-instancia.md#10-atribución-del-software-multi-instancia).
 - Si BD caída → `503` en `/ready`, `200` en `/health`.
 

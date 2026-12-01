@@ -153,13 +153,42 @@ curl -fsS http://127.0.0.1:8006/ready
 curl -fsS https://certificados.osm.lat/ready
 ```
 
-`/health` solo dice que el proceso vive. `/ready` exige Postgres y MinIO. Hoy no incluye Redis: la cola puede estar caída y `/ready` seguir en 200. El job nocturno, en ese caso, no corre.
+`/health` solo dice que el proceso vive. `/ready` responde 200 cuando Postgres y MinIO están bien, aunque falle un componente opcional. En ese caso el JSON trae `"degraded": true`. Si cae la base o el almacenamiento, responde 503. Cada chequeo tiene 2 segundos y vale `up`, `down` o `not_configured`. El cuerpo solo trae el estado: nunca el host, el usuario ni el texto del error.
+
+| Chequeo | Qué mira | Si falta o cae |
+| --- | --- | --- |
+| `database`, `storage` | Postgres y MinIO | 503 |
+| `redis` | `PING` a la cola | `not_configured` si `REDIS_URL` está vacío; si cae, 200 y degradado |
+| `smtp` | conexión y autenticación, sin enviar correo; el resultado se guarda 5 minutos | `not_configured` si no hay SMTP; si cae, degradado |
+| `osm_api` | `GET /api/capabilities` en el origen de `OSM_API_BASE_URL`; también 5 minutos | degradado si no responde |
+| `osm_job` | una corrida `source: job` en las últimas 26 horas, con `ok` y `failed: 0` | `not_configured` si no es osm.lat o no hay Redis; si no corrió o falló, degradado |
+| `turnstile` | que existan las dos claves | `not_configured` o `up`; no llama a Cloudflare |
 
 `/ready` en 200 se ve así (el bloque `software` identifica el producto, no la instancia):
 
 ```json
-{ "status": "ok", "checks": { "database": "up", "storage": "up" }, "instance": "osm_lat" }
+{ "status": "ok", "degraded": false, "checks": { "database": "up", "storage": "up", "redis": "up", "smtp": "up", "osm_api": "up", "osm_job": "up", "turnstile": "not_configured" }, "instance": "osm_lat" }
 ```
+
+La página pública `/status` muestra el mismo resultado en español, con un texto por componente (en servicio, no disponible, no configurado) y la hora de Bogotá de la revisión. Responde 200 aunque el servicio esté degradado, para que se pueda leer el semáforo.
+
+### status.osm.lat
+
+En el repositorio [OSMLatam/status](https://github.com/OSMLatam/status) (Upptime), agrega dos sitios en `.upptimerc.yml`:
+
+```yaml
+sites:
+  - name: Certificados listo
+    url: https://certificados.osm.lat/ready
+    expectedStatusCodes:
+      - 200
+  - name: Certificados estado
+    url: https://certificados.osm.lat/status
+    expectedStatusCodes:
+      - 200
+```
+
+El esquema de Upptime no lee el cuerpo de la respuesta. `/ready` ya traduce una caída esencial en 503, así que ese monitor se pone rojo solo cuando la base o el almacenamiento fallan. Un opcional caído deja el HTTP en 200 y `"degraded": true` en el JSON. Si la versión de Upptime que use el repositorio permite una comprobación de contenido, márcalo degradado cuando aparezca `"degraded": true`. Si no la permite, el monitor de `/ready` sigue verde y la página `/status` es la que muestra el componente en rojo.
 
 Logs del arranque: `docker compose --profile app logs --tail 100 api`.
 

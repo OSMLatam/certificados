@@ -68,6 +68,7 @@ export function publicFooter(chrome: PublicChrome): string {
     <a href="/privacy">Datos personales</a>
     <a href="/about">Acerca de</a>
     <a href="/help">Ayuda</a>
+    <a href="/status">Estado</a>
   </nav>
   ${softwareCredit(chrome)}
 </footer>`;

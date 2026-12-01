@@ -48,7 +48,7 @@ paths:
     get:
       tags: [Health]
       operationId: getReady
-      summary: Base de datos y almacenamiento disponibles
+      summary: Base de datos y almacenamiento disponibles; el resto puede estar degradado
       responses:
         "200":
           description: La instancia puede servir.
@@ -57,7 +57,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Ready"
         "503":
-          description: Alguna dependencia no responde.
+          description: La base de datos o el almacenamiento no responden.
           content:
             application/json:
               schema:
@@ -1631,14 +1631,16 @@ components:
           $ref: "#/components/schemas/Software"
     Ready:
       type: object
-      required: [status, checks, instance, software]
+      required: [status, degraded, checks, instance, software]
       properties:
         status:
           type: string
           enum: [ok, error]
+        degraded:
+          type: boolean
         checks:
           type: object
-          required: [database, storage]
+          required: [database, storage, redis, smtp, osm_api, osm_job, turnstile]
           properties:
             database:
               type: string
@@ -1646,6 +1648,21 @@ components:
             storage:
               type: string
               enum: [up, down]
+            redis:
+              type: string
+              enum: [up, down, not_configured]
+            smtp:
+              type: string
+              enum: [up, down, not_configured]
+            osm_api:
+              type: string
+              enum: [up, down, not_configured]
+            osm_job:
+              type: string
+              enum: [up, down, not_configured]
+            turnstile:
+              type: string
+              enum: [up, not_configured]
         instance:
           type: string
         software:
