@@ -1,6 +1,6 @@
 # Privacidad
 
-*Última actualización: 24 de noviembre de 2026*
+*Última actualización: 30 de noviembre de 2026*
 
 {{SITE_NAME}} es el servicio de la comunidad OpenStreetMap Latinoamérica para emitir y verificar certificados y reconocimientos de eventos. Esta página explica qué datos personales usamos, para qué y cómo puedes ejercer tus derechos.
 
@@ -26,8 +26,12 @@ Estos datos los entrega el organizador del evento en el que participaste.
 
 ## Para qué los usamos
 - Emitir tu certificado y permitir que tú, o quien tú quieras, verifique que es auténtico.
-- Dejarte encontrar todos tus certificados con tu correo o tu documento.
+- Dejarte encontrar todos tus certificados con tu correo o tu documento, y enviarte el enlace de un certificado cuando un organizador lo pide.
 - Mantener la seguridad del servicio y un registro de quién hace cambios en el panel.
+
+El correo de un certificado **no** autoriza otros mensajes. Solo sirve para encontrarlo, verificarlo y enviarte su enlace. No lo mostramos en la página pública del certificado.
+
+Si además aceptas la casilla de contacto —en Mi cuenta, al vincular el correo, o en la inscripción del evento cuando el formulario ya lo preguntó—, la comunidad de esta instancia puede escribirte a ese correo sobre OpenStreetMap: eventos, mapatones y convocatorias. Esa casilla no viene marcada. Puedes retirarla cuando quieras en Mi cuenta. Si no la aceptas, el correo del certificado sigue funcionando igual y no entra en la lista de contacto. Un administrador puede descargar solo los correos que aceptaron.
 
 No vendemos tus datos, no los usamos para publicidad ni los compartimos con terceros para otros fines.
 

@@ -41,7 +41,7 @@ Objetivo: organizar un evento piloto sin leer toda la especificación.
 3. **Crear evento** — `draft` / `active`; evento `generated` se crea en `draft` y **no** se activa sin plantilla default; qué pasa al desactivar (`active`→`draft`: sale de búsqueda, permalinks vivos).
 4. **Sedes** — 0 / 1 / N; inferencia; sede = texto en certificado, no identidad.
 5. **Plantilla visual** — fondo, capas; A4 @ 150 DPI; fuentes abiertas. **Vista previa** pide el PDF real con datos de ejemplo (el folio y la fecha de expedición salen como —). El lienzo **no** es totalmente accesible con teclado (HU-1.6); la paleta sí.
-6. **Participantes** — alta individual; CSV atómico (todo o nada) + incremental; plantilla descargable. El correo puede ir vacío si la fila trae país, tipo y número. Sin correo ni documento, el lote no se importa. Un mismo correo con cédulas distintas tampoco.
+6. **Participantes** — alta individual; CSV atómico (todo o nada) + incremental; plantilla descargable. El correo puede ir vacío si la fila trae país, tipo y número. Sin correo ni documento, el lote no se importa. Un mismo correo con cédulas distintas tampoco. La columna `acepta_contacto` es opcional (`si` o `no`). Si no viene, no hay permiso para escribirles. El correo del certificado se usa para buscarlo y enviarle el enlace; no autoriza otros mensajes.
 7. **Pregenerados** — 1:1 y sheet+ZIP; CSV↔ZIP 1:1 (falta/sobrante tumba el lote); rol ∈ `allowed_roles`; mismas reglas atómicas. Si al editar o reemitir queda sin archivo, la ficha dice «Falta subir el archivo».
 8. **Multi-rol** — una fila/certificado por rol.
 9. **Permalinks** — cómo compartir `/c/{slug}`; emisión lazy; **no** hay ZIP de PDFs ni “emitir todos”; si hace falta papel el día del evento, imprimir **pregenerados** fuera y luego subirlos. Verificación = sitio oficial + SHA-256 del archivo (no “firma digital” de la rúbrica); `/file` pending/failed → 409. **F3:** botón enviar/reenviar enlace (tope 15 min). Si no llega el correo: no hay magia de rebotes; copiar el permalink o corregir el email.
@@ -57,7 +57,7 @@ UPDATE events SET deleted_at = NULL, updated_at = now() WHERE id = '<event-uuid>
 ```
 
 Sin pantalla ni API de restore en v1.0.
-16. **Datos del titular** — ARCO: el titular escribe a `PRIVACY_CONTACT_EMAIL`. **Editar persona** corrige nombre, correo y documento de un `pending` o `failed` y, si cambia el nombre, el de las insignias aún no emitidas. **Suprimir datos** (solo admin) deja el nombre «Titular suprimido», el correo `erased-{id}@erased.invalid`, el motivo `data_erasure` y vacía `recipient_name`. No hay auto-baja. Un emitido se rectifica con **Reemitir**, no editando el PDF.
+16. **Datos del titular** — ARCO: el titular escribe a `PRIVACY_CONTACT_EMAIL`. **Editar persona** corrige nombre, correo y documento de un `pending` o `failed` y, si cambia el nombre, el de las insignias aún no emitidas. **Suprimir datos** (solo admin) deja el nombre «Titular suprimido», el correo `erased-{id}@erased.invalid`, el motivo `data_erasure`, vacía `recipient_name` y borra el consentimiento de contacto de ese correo. No hay auto-baja. Un emitido se rectifica con **Reemitir**, no editando el PDF. El permiso opcional de contacto se da en `/me` o con `acepta_contacto` en el CSV, se retira en Mi cuenta y un admin lo descarga en Usuarios. El correo de un certificado sin ese permiso no sale en esa lista.
 17. **Audit log (solo admin)** — `/admin/audit`: quién cambió roles, importó CSV/ZIP, reintentó emisión o revocó un certificado. Las horas se muestran en hora de Bogotá. En F2 también erase y PATCH legal. El editor no lo ve.
 
 ### 3.2. No incluir
@@ -79,6 +79,7 @@ Texto corto en la UI (no un PDF largo):
 4. (osm.lat) Cómo ver badges OSM por `osm_id` (F3).
 5. Enlace discreto al crédito de software / `/about`.
 6. Enlace a `/privacy` (tratamiento de datos) y cómo pedir corrección o supresión (correo, no auto-baja).
+7. (osm.lat) El correo vinculado en `/me` sirve para ver los certificados. La casilla de contacto es aparte y se puede retirar en la misma página.
 
 ---
 

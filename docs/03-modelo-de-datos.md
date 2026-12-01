@@ -450,6 +450,8 @@ Lote CSV/ZIP rechazado (0 escrituras de negocio) **no** genera fila. Bootstrap d
 | `osm_job_run` | Job OSM termina (éxito o fallo) | `badge_class` | `source=job`, `ok`, conteos |
 | `certificate_send_link` | `POST …/send-link` aceptado por el SMTP | `certificate` | `from`, `replyTo`. Solo estas filas cuentan para el tope. |
 | `certificate_send_link_failed` | El transporte SMTP rechazó el envío | `certificate` | `from`, `replyTo`, `error` (texto corto, sin clave ni usuario SMTP). No cuenta para el tope. |
+| `contact_consent_change` | Se acepta o se retira el permiso de contacto | `contact_consent` | `accepted`, `source` (`me` o `csv`), `textVersion`, `email` enmascarado (primera letra y dominio). Nunca el correo completo. |
+| `contact_consent_export` | Un admin descarga quienes aceptaron | `contact_consent` | `count`. Sin correos. |
 
 ### 5.3. `permalink_access_log`
 
@@ -584,9 +586,29 @@ Códigos de un solo uso para verificar posesión del email.
 | code_hash | VARCHAR(64) | Hash del código (nunca plaintext en BD) |
 | expires_at | TIMESTAMPTZ | Default: created_at + 20 min |
 | consumed_at | TIMESTAMPTZ | NULL hasta uso exitoso |
+| failed_attempts | INT | Intentos fallidos de ese código |
+| contact_opt_in | BOOLEAN | Intención marcada en `/me`. La fila de consentimiento se escribe solo al confirmar, y solo si es verdadero. |
 | created_at | TIMESTAMPTZ | |
 
 **Reglas:** invalidar códigos previos no consumidos del mismo `osm_profile_id` al emitir uno nuevo; rate-limit por IP y por perfil al solicitar código.
+
+### 6.3.3. `contact_consents`
+
+Permiso opcional para escribir a alguien sobre OpenStreetMap. No es el correo de los certificados: ese sigue en `participants.email` y `osm_profiles.email` aunque aquí no haya fila.
+
+| Columna | Tipo | Descripción |
+|---------|------|-------------|
+| id | UUID PK | |
+| email | VARCHAR(255) UNIQUE | Correo normalizado |
+| accepted | BOOLEAN | Vigente o retirado |
+| decided_at | TIMESTAMPTZ | Cuándo se aceptó o se retiró |
+| text_version | VARCHAR(40) | Versión del texto que se aceptó |
+| instance | VARCHAR(20) | Instancia (`osm_lat`, `osm_co`, …) |
+| source | VARCHAR(20) | `me` o `csv` |
+| created_at | TIMESTAMPTZ | |
+| updated_at | TIMESTAMPTZ | |
+
+`erase` borra la fila de ese correo. La descarga de admin solo incluye `accepted` verdadero de la instancia.
 
 ### 6.4. `badge_assertions`
 

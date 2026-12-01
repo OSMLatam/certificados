@@ -474,7 +474,7 @@ Preferencias “hacer público/privado mi perfil” = [evolución futura](./01-v
 3. Múltiples filas con mismo email (y evento) y distinto rol → múltiples certificados (misma persona).
 4. **Email duplicado** (mismo evento + mismo email + mismo rol, o email ya en BD con datos conflictivos) → **rechazar**. Cada persona tiene su propio email.
 5. **Validación atómica del archivo:** validar **todas** las filas antes de escribir; si hay cualquier error → **no se importa ninguna** fila; devolver informe de fallos. Si el lote es válido completo → escribir todo. Imports **incrementales** posteriores al mismo evento (altas nuevas); rechazar filas que dupliquen certificado ya existente (mismo email + rol). **Fila `generated` sin plantilla de rol ni default del evento:** error de validación (y, por atomicidad, falla el lote). **`role` ∉ `allowed_roles`:** error de fila; falla el lote.
-6. Botón **Descargar plantilla** (CSV con columnas de la instancia + filas de ejemplo); el editor la completa en Excel/LibreOffice y la reimporta como CSV.
+6. Botón **Descargar plantilla** (CSV con columnas de la instancia + filas de ejemplo); el editor la completa en Excel/LibreOffice y la reimporta como CSV. La columna `acepta_contacto` es opcional (`si` o `no`). Si no viene, no se guarda permiso de contacto. `si` lo guarda al importar el lote. `no` o una celda vacía no lo dan y tampoco lo retiran.
 7. Lote CSV **aceptado** escribe `audit_log` `participant_csv_import` (lote rechazado: 0 filas de audit).
 
 ---
@@ -702,6 +702,7 @@ Ver [08-datos-legales-ac3-plantilla.md](./08-datos-legales-ac3-plantilla.md) y [
    - Badges `event_role` vinculados: `revoked`, y `recipient_name` vacío.
    - Fuera de búsqueda pública por el email/documento anteriores.
    - La metadata de auditoría de esa persona y de sus certificados queda enmascarada.
+   - Se borra el consentimiento de contacto de ese correo, si existía.
    - Borrar filas de `permalink_access_log` de esos certificados.
    - `audit_log`: acción `participant_erase` ([HU-7.5](#hu-75--audit-log-de-acciones-sensibles)).
 4. El slug **no** se recicla.
@@ -880,7 +881,7 @@ Ver [06-open-badges.md](./06-open-badges.md).
 3. Códigos en tabla **`osm_email_link_codes`** (hash del código, no plaintext; `expires_at`; `consumed_at`). Rechazar si el email ya está vinculado a otro `osm_id`, o si el perfil ya tiene otro email vinculado (v1.0: sin “cambiar email”; soporte = ops/SQL).
 4. **Vista unificada** (`/me`, autenticada): certificados `/c/` y badges de evento del **email vinculado** + badges `/b/` de actividad OSM del **`osm_id`**. Sin sesión mapper → login OAuth; sin vínculo → solo flujo de código (no listar por email tecleado).
 5. Sin vínculo no se mezclan identidades (evita spoofing). La búsqueda pública por email/documento (**HU-1.2**) sigue existiendo aparte y **no** sustituye a `/me`.
-6. Newsletter / marketing = canal aparte con alta explícita (fuera de este flujo).
+6. Antes de pedir el código, `/me` muestra una casilla **sin marcar**. El texto usa el nombre de la comunidad de la instancia (`SITE_FOOTER_TEXT`, o `SITE_NAME` si el pie está vacío). Vincular el correo funciona igual si no se marca. El permiso se guarda **solo al confirmar el código**, en `contact_consents`, aparte del correo del certificado. Después se puede retirar o dar desde Mi cuenta. Cada cambio escribe `contact_consent_change` sin el correo completo. El envío de un boletín queda fuera de esta versión: aquí solo se guarda el permiso.
 7. **SMTP obligatorio** en osm.lat F3 para este flujo (no solo “opcional para enlace de certificado”).
 
 ---

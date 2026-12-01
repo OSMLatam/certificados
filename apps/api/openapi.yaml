@@ -137,6 +137,21 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/contact-consents:
+    get:
+      tags: [Admin Users]
+      operationId: downloadContactConsents
+      summary: Correos que aceptaron que les escriban
+      description: "Solo rol admin. CSV con correo, nombre, fecha y origen. No incluye correos de certificados sin ese permiso."
+      security:
+        - session: []
+      responses:
+        "200":
+          description: Archivo CSV.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/v1/admin/users:
     get:
       tags: [Admin Users]
@@ -1440,6 +1455,19 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /api/v1/public/me/contact-consent:
+    post:
+      tags: [Public]
+      operationId: setContactConsent
+      summary: Acepta o retira el permiso de contacto
+      description: "Hace falta un correo ya vinculado. El cambio queda en la auditoría sin el correo completo."
+      responses:
+        "200":
+          description: Decisión guardada.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: El correo todavía no está vinculado.
 components:
   securitySchemes:
     session:
