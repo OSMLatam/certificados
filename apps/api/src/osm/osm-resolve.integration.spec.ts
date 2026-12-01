@@ -96,9 +96,10 @@ describe("OSM awardee resolution", { concurrency: 1 }, () => {
         `viejo-${stamp};${renamedId};;`,
         `ahora-${stamp};${renamedId};;`,
         `viejo-local-${stamp};;`,
+        `viejo-local-${stamp};${staleId};;`,
       ].join("\n");
       const report = await activity.importCsv(classId, csv, "awardees.csv", admin.id, null, directory);
-      assert.equal(report.rowsTotal, 9);
+      assert.equal(report.rowsTotal, 10);
       assert.equal(report.issued, 6);
       assert.equal(report.skipped, 1);
       assert.deepEqual(
@@ -106,11 +107,12 @@ describe("OSM awardee resolution", { concurrency: 1 }, () => {
         [
           `No se pudo identificar a «sin-${stamp}» por nombre (puede no tener ediciones). Agrega su osm_id en el CSV.`,
           `No se pudo identificar a «fantasma-${stamp}» por nombre (puede no tener ediciones). Agrega su osm_id en el CSV.`,
+          `El osm_id no corresponde a «viejo-${stamp}».`,
         ],
       );
       assert.deepEqual(report.notes, [
-        { row: 8, message: `El usuario ahora se llama «Ahora-${stamp}».` },
         { row: 10, message: `El usuario ahora se llama «NuevoLocal-${stamp}».` },
+        { row: 11, message: `El usuario ahora se llama «NuevoLocal-${stamp}».` },
       ]);
       const base = env.OSM_API_BASE_URL.replace(/\/$/, "");
       assert.deepEqual(
@@ -125,6 +127,7 @@ describe("OSM awardee resolution", { concurrency: 1 }, () => {
           `${base}/changesets?display_name=fantasma-${stamp}&limit=1`,
           `${base}/user/${renamedId}`,
           `${base}/user/${renamedId}`,
+          `${base}/user/${staleId}`,
           `${base}/user/${staleId}`,
         ],
       );

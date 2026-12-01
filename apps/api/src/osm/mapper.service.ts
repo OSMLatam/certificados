@@ -8,6 +8,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { readCookie } from "../auth/cookies";
 import { OsmOAuthClient } from "../auth/osm-oauth.client";
 import type { MailSender } from "../mail/outbound-mail";
+import { rememberedUsername } from "./osm-username";
 
 const CODE_TTL_MS = 20 * 60 * 1000;
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
@@ -44,10 +45,23 @@ export class MapperService {
     }
     const accessToken = await this.osm.exchangeCode(code, this.env.OSM_OAUTH_PUBLIC_REDIRECT_URI);
     const identity = await this.osm.fetchIdentity(accessToken);
+    const existing = await this.prisma.osmProfile.findUnique({ where: { osmId: BigInt(identity.osmId) } });
+    const names = existing
+      ? rememberedUsername(existing.osmUsername, existing.previousUsernames, identity.displayName)
+      : { osmUsername: identity.displayName, previousUsernames: [] as string[] };
     const profile = await this.prisma.osmProfile.upsert({
       where: { osmId: BigInt(identity.osmId) },
-      create: { osmId: BigInt(identity.osmId), osmUsername: identity.displayName, osmUsernameUpdatedAt: new Date() },
-      update: { osmUsername: identity.displayName, osmUsernameUpdatedAt: new Date() },
+      create: {
+        osmId: BigInt(identity.osmId),
+        osmUsername: names.osmUsername,
+        previousUsernames: names.previousUsernames,
+        osmUsernameUpdatedAt: new Date(),
+      },
+      update: {
+        osmUsername: names.osmUsername,
+        previousUsernames: names.previousUsernames,
+        osmUsernameUpdatedAt: new Date(),
+      },
     });
     const token = randomBytes(32).toString("hex");
     await this.prisma.mapperSession.create({

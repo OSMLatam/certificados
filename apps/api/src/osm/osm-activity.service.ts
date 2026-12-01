@@ -8,6 +8,7 @@ import { validationFailed } from "../common/http";
 import { PrismaService } from "../prisma/prisma.service";
 import type { OsmDirectory } from "./osm-api";
 import { readCriteriaRule, ruleMatches, type OsmUserSnapshot } from "./osm-user";
+import { namesDiffer, rememberedUsername } from "./osm-username";
 
 const METRICS = new Set([
   "account_age_years",
@@ -208,10 +209,11 @@ export class OsmActivityService {
     if (!profile) {
       return { message: "No hay insignias de actividad para ese usuario.", items: [] as PublicHit[] };
     }
-    if (profile.osmUsername !== user.displayName && input.osmUsername) {
+    if (namesDiffer(profile.osmUsername, user.displayName) && input.osmUsername) {
+      const names = rememberedUsername(profile.osmUsername, profile.previousUsernames, user.displayName);
       await this.prisma.osmProfile.update({
         where: { id: profile.id },
-        data: { osmUsername: user.displayName, osmUsernameUpdatedAt: new Date() },
+        data: { ...names, osmUsernameUpdatedAt: new Date() },
       });
     }
     const rows = await this.prisma.badgeAssertion.findMany({
@@ -243,7 +245,13 @@ export class OsmActivityService {
       if (!user) {
         return { user: null, note: null, error: `No existe el usuario OSM «${row.osmId}».` };
       }
-      return { user, note: renameNote(user.displayName, row.username), error: null };
+      if (!namesDiffer(user.displayName, row.username)) {
+        return { user, note: null, error: null };
+      }
+      if (await this.knownPreviousName(row.osmId, row.username)) {
+        return { user, note: renameNote(user.displayName, row.username), error: null };
+      }
+      return { user: null, note: null, error: `El osm_id no corresponde a «${row.username}».` };
     }
     const user = await this.resolveByUsername(row.username, directory);
     if (!user) {
@@ -340,16 +348,45 @@ export class OsmActivityService {
     });
   }
 
+  private async knownPreviousName(osmId: string, username: string): Promise<boolean> {
+    const id = BigInt(osmId);
+    const [profile, admin] = await Promise.all([
+      this.prisma.osmProfile.findUnique({
+        where: { osmId: id },
+        select: { osmUsername: true, previousUsernames: true },
+      }),
+      this.prisma.adminUser.findUnique({ where: { osmId: id }, select: { osmUsername: true } }),
+    ]);
+    const names = [
+      ...(profile ? [profile.osmUsername, ...profile.previousUsernames] : []),
+      ...(admin ? [admin.osmUsername] : []),
+    ];
+    return names.some((name) => !namesDiffer(name, username));
+  }
+
   private async issue(classId: string, user: OsmUserSnapshot, issuedAt: Date, evidenceUrl: string | null): Promise<"issued" | "exists"> {
+    const existing = await this.prisma.osmProfile.findUnique({ where: { osmId: BigInt(user.id) } });
+    const names = existing
+      ? rememberedUsername(existing.osmUsername, existing.previousUsernames, user.displayName)
+      : { osmUsername: user.displayName, previousUsernames: [] as string[] };
     const profile = await this.prisma.osmProfile.upsert({
       where: { osmId: BigInt(user.id) },
-      create: { osmId: BigInt(user.id), osmUsername: user.displayName, osmUsernameUpdatedAt: new Date() },
-      update: { osmUsername: user.displayName, osmUsernameUpdatedAt: new Date() },
+      create: {
+        osmId: BigInt(user.id),
+        osmUsername: names.osmUsername,
+        previousUsernames: names.previousUsernames,
+        osmUsernameUpdatedAt: new Date(),
+      },
+      update: {
+        osmUsername: names.osmUsername,
+        previousUsernames: names.previousUsernames,
+        osmUsernameUpdatedAt: new Date(),
+      },
     });
-    const existing = await this.prisma.badgeAssertion.findFirst({
+    const badge = await this.prisma.badgeAssertion.findFirst({
       where: { badgeClassId: classId, osmProfileId: profile.id, status: { not: "revoked" } },
     });
-    if (existing) {
+    if (badge) {
       return "exists";
     }
     const evidence = evidenceUrl || `https://www.openstreetmap.org/user/${encodeURIComponent(user.displayName)}`;
@@ -478,10 +515,6 @@ function toClass(row: {
     externalSource: row.externalSource,
     isActive: row.isActive,
   };
-}
-
-function namesDiffer(current: string, given: string): boolean {
-  return current.localeCompare(given, "en", { sensitivity: "accent" }) !== 0;
 }
 
 function renameNote(current: string, given: string): string | null {

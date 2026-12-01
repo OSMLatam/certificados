@@ -398,6 +398,8 @@ model OsmProfile {
   id                   String    @id @default(uuid()) @db.Uuid
   osmId                BigInt    @unique @map("osm_id")
   osmUsername          String    @map("osm_username") @db.VarChar(255)
+  /// Usernames this id used before the current one. A CSV may still name them.
+  previousUsernames    String[]  @default([]) @map("previous_usernames")
   osmUsernameUpdatedAt DateTime? @map("osm_username_updated_at") @db.Timestamptz(6)
   email                String?   @db.VarChar(255)
   linkedAt             DateTime? @map("linked_at") @db.Timestamptz(6)
