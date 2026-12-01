@@ -67,7 +67,19 @@ function renderBlocks(text: string): string {
 }
 
 function inline(value: string): string {
-  return value.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>");
+  const codes: string[] = [];
+  const held = value.replace(/`([^`]+)`/g, (_match, code: string) => {
+    codes.push(`<code>${code}</code>`);
+    return `\u0000${codes.length - 1}\u0000`;
+  });
+  const marked = held
+    .replace(/(?<!\*)\*\*([^*]+)\*\*(?!\*)/g, "<strong>$1</strong>")
+    .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, "<em>$1</em>");
+  const linked = marked.replace(/https:\/\/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+/g, (url) => {
+    const trimmed = url.replace(/[.,;:)]+$/, "");
+    return `<a href="${trimmed}">${trimmed}</a>${url.slice(trimmed.length)}`;
+  });
+  return linked.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => codes[Number(index)] ?? "");
 }
 
 function contactHtml(email: string): string {
