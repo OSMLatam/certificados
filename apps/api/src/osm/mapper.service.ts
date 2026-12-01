@@ -203,7 +203,7 @@ export class MapperService {
       return { osmId: profile.osmId.toString(), osmUsername: profile.osmUsername, linked: false, email: null, certificates: [], badges: [] };
     }
     const certificates = await this.prisma.certificate.findMany({
-      where: { participant: { email: profile.email, erasedAt: null } },
+      where: { participant: { email: profile.email, erasedAt: null }, event: { deletedAt: null } },
       include: { event: true, badgeAssertion: { select: { slug: true } } },
       orderBy: { createdAt: "desc" },
     });

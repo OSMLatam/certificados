@@ -208,6 +208,10 @@ describe("phase 3 osm activity", () => {
       assert.equal(view.linked, true);
       assert.equal(view.certificates.some((item) => item.slug === certificate.slug), true);
       assert.equal(view.badges.some((item) => item.slug === linkedBadge?.slug), true);
+      await prisma.event.update({ where: { id: eventId }, data: { deletedAt: new Date() } });
+      const withdrawn = await mappers.me(cookie);
+      assert.equal(withdrawn.certificates.some((item) => item.slug === certificate.slug), false);
+      await prisma.event.update({ where: { id: eventId }, data: { deletedAt: null } });
     } finally {
       const profiles = await prisma.osmProfile.findMany({
         where: { osmId: { in: [BigInt(importedId), BigInt(linkedId), BigInt(quietId)] } },
