@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { badgeImageHeaders, badgeImageStorageKey, inspectBadgeImage, resolveBadgeImage } from "./badge-image";
+import { badgeImageHeaders, badgeImageStorageKey, badgeUploadBytes, inspectBadgeImage, resolveBadgeImage } from "./badge-image";
 
 const png1x1 = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -53,6 +53,27 @@ describe("badge image files", () => {
     const oversized = Buffer.alloc(1024 * 1024 + 1);
     squarePng(256).copy(oversized);
     assert.equal(inspectBadgeImage(oversized).ok, false);
+  });
+
+  it("requires an SVG to start as XML or svg, and reads a multipart body down to that file", () => {
+    const wrapped = Buffer.concat([
+      Buffer.from("------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"badge.svg\"\r\n\r\n"),
+      Buffer.from("\uFEFF"),
+      Buffer.from(`<?xml version="1.0"?>\n${cleanSvg.toString("utf8")}`),
+      Buffer.from("\r\n------WebKitFormBoundary--\r\n"),
+    ]);
+    assert.equal(inspectBadgeImage(wrapped).ok, false);
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    const jpegResult = inspectBadgeImage(jpeg);
+    assert.equal(jpegResult.ok, false);
+    if (!jpegResult.ok) {
+      assert.equal(jpegResult.message, "La imagen tiene que ser PNG o SVG.");
+    }
+    const extracted = badgeUploadBytes("multipart/form-data; boundary=----WebKitFormBoundary", wrapped);
+    assert.equal(extracted.ok, true);
+    if (extracted.ok) {
+      assert.equal(inspectBadgeImage(extracted.buffer).ok, true);
+    }
   });
 
   it("picks the class image, then the event, the instance, the site logo, and the default", () => {

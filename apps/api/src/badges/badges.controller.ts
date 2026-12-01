@@ -10,7 +10,7 @@ import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
 import { validationFailed } from "../common/http";
 import { PrismaService } from "../prisma/prisma.service";
-import { MAX_BADGE_IMAGE_BYTES } from "./badge-image";
+import { badgeUploadBytes, MAX_BADGE_IMAGE_BYTES } from "./badge-image";
 import { BadgeImageService, type BadgeImageScope } from "./badge-images.service";
 import { instanceBadgeSvg, instanceSharePng } from "./instance-badge-files";
 import { readLimitedStream } from "../templates/image-file";
@@ -263,8 +263,14 @@ export class BadgeImageController {
     if (!body.ok) {
       throw validationFailed([{ field: "file", message: "La imagen supera 1 MB." }]);
     }
-    return this.images.set(scope, targetId, body.buffer, request.adminUser!.id, request.ip ?? null);
+    const header = request.headers["content-type"];
+    const file = badgeUploadBytes(Array.isArray(header) ? header[0] : header, body.buffer);
+    if (!file.ok) {
+      throw validationFailed([{ field: "file", message: file.message }]);
+    }
+    return this.images.set(scope, targetId, file.buffer, request.adminUser!.id, request.ip ?? null);
   }
 }
 
-type UploadRequest = AdminRequest & AsyncIterable<Uint8Array> & { ip?: string };
+type UploadRequest = AdminRequest &
+  AsyncIterable<Uint8Array> & { ip?: string; headers: { "content-type"?: string | string[] } };
