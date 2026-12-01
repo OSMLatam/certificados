@@ -23,6 +23,8 @@ const ACTIONS: { value: string; label: string }[] = [
   { value: "osm_job_run", label: "Evaluación de insignias OSM" },
   { value: "certificate_send_link", label: "Envío del enlace del certificado" },
   { value: "certificate_send_link_failed", label: "Envío de enlace fallido" },
+  { value: "contact_consent_change", label: "Consentimiento de contacto" },
+  { value: "contact_consent_export", label: "Descarga de contactos" },
   { value: "data_reset", label: "Borrado de datos de eventos" },
   { value: "template_export", label: "Exportación de plantilla" },
   { value: "template_import", label: "Importación de plantilla" },

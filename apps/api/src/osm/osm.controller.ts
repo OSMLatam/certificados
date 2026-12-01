@@ -17,6 +17,7 @@ import { OsmApiClient } from "./osm-api";
 import { OsmActivityService } from "./osm-activity.service";
 import { MapperService } from "./mapper.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { communityName } from "../privacy/contact-consent";
 import { mePage, osmSearchPage } from "./public-pages";
 import { assertTurnstile } from "./turnstile";
 
@@ -32,8 +33,13 @@ const classBody = z.object({
   isActive: z.boolean().optional(),
 });
 
-const linkBody = z.object({ email: z.string().trim().min(3).max(255), turnstileToken: z.string().optional() });
+const linkBody = z.object({
+  email: z.string().trim().min(3).max(255),
+  aceptaContacto: z.boolean().optional(),
+  turnstileToken: z.string().optional(),
+});
 const confirmBody = z.object({ email: z.string().trim().min(3).max(255), code: z.string().trim().min(4).max(12) });
+const consentBody = z.object({ accepted: z.boolean() });
 const searchBody = z.object({
   osmId: z.string().trim().regex(/^\d+$/).optional(),
   osmUsername: z.string().trim().min(1).max(255).optional(),
@@ -182,7 +188,7 @@ export class MeController {
   async requestCode(@Req() request: PublicRequest, @Body() body: unknown) {
     const parsed = parse(linkBody, body);
     await assertTurnstile(this.env, parsed.turnstileToken, request.ip ?? null);
-    await this.mappers.requestCode(request.headers.cookie, parsed.email, this.mail, request.ip ?? null);
+    await this.mappers.requestCode(request.headers.cookie, parsed.email, this.mail, request.ip ?? null, parsed.aceptaContacto === true);
     return { ok: true };
   }
 
@@ -191,8 +197,15 @@ export class MeController {
   @UseGuards(ConfirmThrottleGuard)
   async confirm(@Req() request: PublicRequest, @Body() body: unknown) {
     const parsed = parse(confirmBody, body);
-    await this.mappers.confirmCode(request.headers.cookie, parsed.email, parsed.code);
+    await this.mappers.confirmCode(request.headers.cookie, parsed.email, parsed.code, request.ip ?? null);
     return { ok: true };
+  }
+
+  @Post("contact-consent")
+  @HttpCode(200)
+  consent(@Req() request: PublicRequest, @Body() body: unknown) {
+    const parsed = parse(consentBody, body);
+    return this.mappers.setContactConsent(request.headers.cookie, parsed.accepted, request.ip ?? null);
   }
 }
 
@@ -219,7 +232,7 @@ export class OsmPageController {
   @Get("me")
   @Header("Content-Type", "text/html; charset=utf-8")
   me(): string {
-    return mePage(chromeFromEnv(this.env), this.env.TURNSTILE_SITE_KEY);
+    return mePage(chromeFromEnv(this.env), this.env.TURNSTILE_SITE_KEY, communityName(this.env));
   }
 
   @Get("osm")

@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
-import { ConflictException, HttpException, Inject, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { ConflictException, HttpException, Inject, Injectable, NotFoundException, Optional, UnauthorizedException } from "@nestjs/common";
 import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
 import { validationFailed } from "../common/http";
@@ -9,6 +9,7 @@ import { readCookie } from "../auth/cookies";
 import { OsmOAuthClient } from "../auth/osm-oauth.client";
 import type { MailSender } from "../mail/outbound-mail";
 import { rememberedUsername } from "./osm-username";
+import { ContactConsentService, type ContactView } from "../privacy/contact-consent.service";
 
 const CODE_TTL_MS = 20 * 60 * 1000;
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
@@ -22,6 +23,7 @@ export type MapperView = {
   email: string | null;
   certificates: { slug: string; eventName: string; roleCode: string; status: string; badgeSlug: string | null }[];
   badges: { slug: string; name: string; status: string }[];
+  contact: ContactView | null;
 };
 
 @Injectable()
@@ -30,6 +32,7 @@ export class MapperService {
     @Inject(ENV) private readonly env: AppEnv,
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(OsmOAuthClient) private readonly osm: OsmOAuthClient,
+    @Optional() @Inject(ContactConsentService) private readonly consents?: ContactConsentService,
   ) {}
 
   requireOsm(): void {
@@ -91,7 +94,13 @@ export class MapperService {
     return session.osmProfile;
   }
 
-  async requestCode(cookieHeader: string | undefined, emailRaw: string, mail: MailSender, ip: string | null): Promise<void> {
+  async requestCode(
+    cookieHeader: string | undefined,
+    emailRaw: string,
+    mail: MailSender,
+    ip: string | null,
+    contactOptIn = false,
+  ): Promise<void> {
     this.requireOsm();
     const profile = await this.profileFromCookie(cookieHeader);
     if (!profile) {
@@ -134,6 +143,7 @@ export class MapperService {
           osmProfileId: profile.id,
           email,
           codeHash: hashToken(code),
+          contactOptIn,
           expiresAt: new Date(Date.now() + CODE_TTL_MS),
         },
       });
@@ -149,7 +159,7 @@ export class MapperService {
     void ip;
   }
 
-  async confirmCode(cookieHeader: string | undefined, emailRaw: string, code: string): Promise<void> {
+  async confirmCode(cookieHeader: string | undefined, emailRaw: string, code: string, ip: string | null = null): Promise<void> {
     this.requireOsm();
     const profile = await this.profileFromCookie(cookieHeader);
     if (!profile) {
@@ -173,10 +183,26 @@ export class MapperService {
     if (profile.linkedAt && profile.email && profile.email !== email) {
       throw new ConflictException("Este usuario ya tiene un correo vinculado. Para cambiarlo, escribe al contacto de la instancia.");
     }
-    await this.prisma.$transaction([
-      this.prisma.osmProfile.update({ where: { id: profile.id }, data: { email, linkedAt: new Date() } }),
-      this.prisma.osmEmailLinkCode.update({ where: { id: pending.id }, data: { consumedAt: new Date() } }),
-    ]);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.osmProfile.update({ where: { id: profile.id }, data: { email, linkedAt: profile.linkedAt ?? new Date() } });
+      await tx.osmEmailLinkCode.update({ where: { id: pending.id }, data: { consumedAt: new Date() } });
+      if (pending.contactOptIn && this.consents) {
+        await this.consents.applyChoice(tx, { email, accepted: true, source: "me", adminUserId: null, ipAddress: ip });
+      }
+    });
+  }
+
+  async setContactConsent(cookieHeader: string | undefined, accepted: boolean, ip: string | null): Promise<ContactView> {
+    this.requireOsm();
+    const profile = await this.profileFromCookie(cookieHeader);
+    if (!profile) {
+      throw new UnauthorizedException();
+    }
+    if (!profile.email || !profile.linkedAt || !this.consents) {
+      throw new ConflictException("Vincula el correo antes de decidir si aceptas que te escriban.");
+    }
+    await this.consents.choose(profile.email, accepted, "me", null, ip);
+    return this.consents.view(profile.email);
   }
 
   private async recordFailedAttempt(codeId: string): Promise<void> {
@@ -200,7 +226,15 @@ export class MapperService {
     }
     const linked = Boolean(profile.email && profile.linkedAt);
     if (!linked) {
-      return { osmId: profile.osmId.toString(), osmUsername: profile.osmUsername, linked: false, email: null, certificates: [], badges: [] };
+      return {
+        osmId: profile.osmId.toString(),
+        osmUsername: profile.osmUsername,
+        linked: false,
+        email: null,
+        certificates: [],
+        badges: [],
+        contact: null,
+      };
     }
     const certificates = await this.prisma.certificate.findMany({
       where: { participant: { email: profile.email, erasedAt: null }, event: { deletedAt: null } },
@@ -217,6 +251,7 @@ export class MapperService {
       osmUsername: profile.osmUsername,
       linked: true,
       email: profile.email,
+      contact: this.consents ? await this.consents.view(profile.email) : { accepted: false, acceptedOn: null },
       certificates: certificates.map((certificate) => ({
         slug: certificate.slug,
         eventName: certificate.event.name,

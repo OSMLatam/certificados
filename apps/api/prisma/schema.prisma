@@ -435,6 +435,8 @@ model OsmEmailLinkCode {
   email        String    @db.VarChar(255)
   codeHash       String    @map("code_hash") @db.VarChar(64)
   failedAttempts Int       @default(0) @map("failed_attempts")
+  /// Remembered until the code is confirmed. The consent row is written only then.
+  contactOptIn   Boolean   @default(false) @map("contact_opt_in")
   expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
   consumedAt     DateTime? @map("consumed_at") @db.Timestamptz(6)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -443,6 +445,22 @@ model OsmEmailLinkCode {
 
   @@index([osmProfileId, createdAt])
   @@map("osm_email_link_codes")
+}
+
+/// Optional permission to write to someone about OpenStreetMap. Separate from the certificate email.
+model ContactConsent {
+  id          String   @id @default(uuid()) @db.Uuid
+  email       String   @unique @db.VarChar(255)
+  accepted    Boolean
+  decidedAt   DateTime @map("decided_at") @db.Timestamptz(6)
+  textVersion String   @map("text_version") @db.VarChar(40)
+  instance    String   @db.VarChar(20)
+  source      String   @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([instance, accepted])
+  @@map("contact_consents")
 }
 
 model BadgeImportBatch {

@@ -20,6 +20,8 @@ export const AUDIT_ACTIONS = [
   "osm_job_run",
   "certificate_send_link",
   "certificate_send_link_failed",
+  "contact_consent_change",
+  "contact_consent_export",
   "data_reset",
 ] as const;
 

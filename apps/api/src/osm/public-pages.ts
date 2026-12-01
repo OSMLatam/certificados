@@ -1,4 +1,5 @@
 import { publicDocument, type PublicChrome } from "../certificates/public-chrome";
+import { contactConsentSentence } from "../privacy/contact-consent";
 import { turnstileWidget } from "./turnstile";
 
 export function osmSearchPage(chrome: PublicChrome, siteKey: string): string {
@@ -60,14 +61,16 @@ form.addEventListener("submit", async (event) => {
   });
 }
 
-export function mePage(chrome: PublicChrome, siteKey: string): string {
+export function mePage(chrome: PublicChrome, siteKey: string, communityName: string): string {
   const widget = turnstileWidget(siteKey);
+  const sentence = escapeHtml(contactConsentSentence(communityName));
   const main = `<h1>Mis certificados e insignias</h1>
 <p id="estado" class="status" role="status">Cargando…</p>
 <p id="entrar" hidden><a class="button-link" href="/api/v1/public/auth/osm/start">Entrar con OpenStreetMap</a></p>
 <form id="vincular" hidden>
   <label for="email">Correo de tus certificados</label>
   <input id="email" name="email" type="email" autocomplete="email" required>
+  <label><input id="acepta-contacto" name="aceptaContacto" type="checkbox"> ${sentence}</label>
   ${widget.markup}
   <button type="submit">Enviar código</button>
 </form>
@@ -76,6 +79,13 @@ export function mePage(chrome: PublicChrome, siteKey: string): string {
   <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required>
   <button type="submit">Confirmar</button>
 </form>
+<section id="contacto" hidden>
+  <h2>Contacto</h2>
+  <p id="contacto-estado"></p>
+  <p id="contacto-oferta">${sentence}</p>
+  <button type="button" id="dar-contacto">Acepto que me escriban</button>
+  <button type="button" id="retirar-contacto">Retirar el permiso</button>
+</section>
 <section id="listas" hidden>
   <h2>Certificados</h2>
   <ul id="certificados"></ul>
@@ -114,6 +124,17 @@ async function cargar() {
   }
   estado.textContent = "Sesión de " + data.osmUsername + ".";
   listas.hidden = false;
+  const contacto = document.getElementById("contacto");
+  const contactoEstado = document.getElementById("contacto-estado");
+  const oferta = document.getElementById("contacto-oferta");
+  const dar = document.getElementById("dar-contacto");
+  const retirar = document.getElementById("retirar-contacto");
+  contacto.hidden = false;
+  const aceptado = Boolean(data.contact && data.contact.accepted);
+  contactoEstado.textContent = aceptado ? "Aceptaste que te contactemos el " + data.contact.acceptedOn + "." : "No aceptaste que te escribamos sobre OpenStreetMap.";
+  oferta.hidden = aceptado;
+  dar.hidden = aceptado;
+  retirar.hidden = !aceptado;
   const certificados = document.getElementById("certificados");
   const insignias = document.getElementById("insignias");
   if (!data.certificates.length) certificados.append("No hay certificados con ese correo.");
@@ -133,11 +154,12 @@ vincular.addEventListener("submit", async (event) => {
   event.preventDefault();
   correo = document.getElementById("email").value.trim();
   const token = document.querySelector("[name='cf-turnstile-response']");
+  const acepta = document.getElementById("acepta-contacto");
   const response = await fetch("/api/v1/public/me/link-email", {
     method: "POST",
     credentials: "include",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email: correo, turnstileToken: token && token.value ? token.value : undefined }),
+    body: JSON.stringify({ email: correo, aceptaContacto: Boolean(acepta && acepta.checked), turnstileToken: token && token.value ? token.value : undefined }),
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -162,6 +184,26 @@ confirmar.addEventListener("submit", async (event) => {
   }
   location.reload();
 });
+async function decidir(accepted) {
+  const response = await fetch("/api/v1/public/me/contact-consent", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ accepted }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    estado.textContent = payload.message || "No se pudo guardar tu decisión.";
+    return;
+  }
+  location.reload();
+}
+document.getElementById("dar-contacto").addEventListener("click", () => decidir(true));
+document.getElementById("retirar-contacto").addEventListener("click", () => decidir(false));
 cargar().catch(() => { estado.textContent = "No se pudo abrir tu cuenta."; });`;
   return publicDocument({ title: `${chrome.siteName}: mi cuenta`, chrome, main, script, head: widget.script });
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
