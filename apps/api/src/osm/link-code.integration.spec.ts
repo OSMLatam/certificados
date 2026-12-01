@@ -39,6 +39,15 @@ describe("email link confirmation", () => {
         },
       });
       const cookie = `${env.MAPPER_SESSION_COOKIE_NAME}=${token}`;
+      const offline = new MapperService({ ...env, SMTP_HOST: "" }, prisma, new OsmOAuthClient(env));
+      await assert.rejects(
+        () => offline.requestCode(cookie, email, { async send() {} }, "127.0.0.1"),
+        (error: unknown) =>
+          error instanceof HttpException &&
+          error.getStatus() === 503 &&
+          JSON.stringify(error).includes("correo de salida no está configurado"),
+      );
+      assert.equal(await prisma.osmEmailLinkCode.count({ where: { osmProfileId: profile.id } }), 0);
       await prisma.osmEmailLinkCode.create({
         data: {
           osmProfileId: profile.id,

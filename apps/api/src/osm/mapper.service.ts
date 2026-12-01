@@ -3,7 +3,7 @@ import { ConflictException, HttpException, Inject, Injectable, NotFoundException
 import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
 import { validationFailed } from "../common/http";
-import { isEmailAddress } from "../mail/mail-address";
+import { isEmailAddress, smtpReady } from "../mail/mail-address";
 import { PrismaService } from "../prisma/prisma.service";
 import { readCookie } from "../auth/cookies";
 import { OsmOAuthClient } from "../auth/osm-oauth.client";
@@ -112,6 +112,16 @@ export class MapperService {
     const recent = await this.prisma.osmEmailLinkCode.count({ where: { osmProfileId: profile.id, createdAt: { gte: since } } });
     if (recent >= CODE_LIMIT) {
       throw new HttpException({ statusCode: 429, error: "Too Many Requests", message: "Espera un rato antes de pedir otro código." }, 429);
+    }
+    if (!smtpReady(this.env)) {
+      throw new HttpException(
+        {
+          statusCode: 503,
+          error: "Service Unavailable",
+          message: "No se pudo enviar el código porque el correo de salida no está configurado.",
+        },
+        503,
+      );
     }
     const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
     await this.prisma.$transaction(async (tx) => {

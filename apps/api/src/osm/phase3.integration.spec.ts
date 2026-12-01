@@ -37,7 +37,7 @@ describe("phase 3 osm activity", () => {
   const participants = new ParticipantsService(env, prisma, access);
   const activity = new OsmActivityService(env, prisma);
   const links = new SendLinkService(mailEnv, prisma);
-  const mappers = new MapperService(env, prisma, new OsmOAuthClient(env));
+  const mappers = new MapperService(mailEnv, prisma, new OsmOAuthClient(env));
 
   it("imports by username, awards a linked mapper, lists only activity badges, and limits the certificate email", async () => {
     const stamp = Date.now();
