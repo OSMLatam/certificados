@@ -28,6 +28,8 @@ export type SearchItem = {
   eventDate: string;
   venueName: string | null;
   badgeSlug: string | null;
+  replacedBySlug: string | null;
+  kind: "certificate" | "osm_badge";
 };
 
 @Injectable()
@@ -57,7 +59,9 @@ export class SearchService {
       },
       include: {
         event: true,
-        certificates: { include: { venue: true, badgeAssertion: { select: { slug: true } } } },
+        certificates: {
+          include: { venue: true, badgeAssertion: { select: { slug: true } }, replacedBy: { select: { slug: true } } },
+        },
       },
     });
     const codes = [...new Set(people.flatMap((person) => person.certificates.map((certificate) => certificate.roleCode)))];
@@ -65,14 +69,14 @@ export class SearchService {
     const labels = new Map(roles.map((role) => [role.code, role.label]));
     const items = people
       .flatMap((person) =>
-        person.certificates.filter((certificate) => certificate.status !== "revoked").map((certificate) => {
+        person.certificates.filter((certificate) => certificate.revokeReason !== "data_erasure").map((certificate) => {
           const when = certificate.venue?.eventDate ?? person.event.startDate;
           const revoked = certificate.status === "revoked";
           return {
             sort: when.getTime(),
             item: {
               slug: certificate.slug,
-              permalink: `${this.env.PUBLIC_BASE_URL.replace(/\/$/, "")}/c/${certificate.slug}`,
+              permalink: `${this.base()}/c/${certificate.slug}`,
               status: certificate.status,
               fullName: revoked ? null : person.fullName,
               eventName: person.event.name,
@@ -83,6 +87,8 @@ export class SearchService {
               eventDate: formatDateOnly(when),
               venueName: revoked ? null : certificate.venue?.name ?? null,
               badgeSlug: certificate.badgeAssertion?.slug ?? null,
+              replacedBySlug: revoked ? certificate.replacedBy?.slug ?? null : null,
+              kind: "certificate" as const,
             } satisfies SearchItem,
           };
         }),
@@ -90,6 +96,10 @@ export class SearchService {
       .sort((left, right) => right.sort - left.sort || left.item.roleLabel.localeCompare(right.item.roleLabel, "es"))
       .map((entry) => entry.item);
     return { message: items.length === 0 ? EMPTY_MESSAGE : null, items };
+  }
+
+  private base(): string {
+    return this.env.PUBLIC_BASE_URL.replace(/\/$/, "");
   }
 
   private async documentWhere(query: Extract<SearchQuery, { kind: "document" }>) {

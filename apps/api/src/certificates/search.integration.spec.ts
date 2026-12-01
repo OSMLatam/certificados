@@ -78,6 +78,22 @@ describe("public search", () => {
       assert.equal(byDocument.items.length, 3);
       assert.equal(await prisma.certificate.count({ where: { eventId: active.id, status: "pending" } }), 2);
 
+      const activeRows = await prisma.certificate.findMany({ where: { eventId: active.id }, orderBy: { roleCode: "asc" } });
+      const shownRevoked = activeRows[0];
+      const erased = activeRows[1];
+      assert.ok(shownRevoked && erased);
+      await prisma.certificate.update({
+        where: { id: shownRevoked.id },
+        data: { status: "revoked", revokeReason: "Corrección de datos", revokedAt: new Date() },
+      });
+      await prisma.certificate.update({
+        where: { id: erased.id },
+        data: { status: "revoked", revokeReason: "data_erasure", revokedAt: new Date() },
+      });
+      const withRevoked = await search.search({ kind: "email", email: "ada@example.org" });
+      assert.equal(withRevoked.items.some((item) => item.slug === shownRevoked.slug && item.status === "revoked"), true);
+      assert.equal(withRevoked.items.some((item) => item.slug === erased.slug), false);
+
       const missing = await search.search({ kind: "email", email: "nadie@example.org" });
       assert.deepEqual(missing, { message: "No encontramos credenciales con esos datos.", items: [] });
 

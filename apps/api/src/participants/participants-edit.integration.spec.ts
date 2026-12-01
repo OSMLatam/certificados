@@ -280,11 +280,12 @@ describe("participant edit", () => {
       assert.match(page.replacedByPermalink ?? "", new RegExp(`/c/${replacement.slug}$`));
       assert.equal(JSON.stringify(page).includes("Corrección de datos"), false);
       const found = await search.search({ kind: "email", email });
-      assert.deepEqual(
-        found.items.map((item) => item.slug),
-        [replacement.slug],
-      );
-      assert.equal(found.items.some((item) => item.status === "revoked"), false);
+      const revokedItem = found.items.find((item) => item.slug === original.slug);
+      const replacementItem = found.items.find((item) => item.slug === replacement.slug);
+      assert.equal(revokedItem?.status, "revoked");
+      assert.equal(revokedItem?.fullName, null);
+      assert.equal(revokedItem?.replacedBySlug, replacement.slug);
+      assert.equal(replacementItem?.status, "pending");
     } finally {
       await removeEvent(prisma, eventId);
     }

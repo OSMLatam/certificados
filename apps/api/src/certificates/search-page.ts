@@ -18,6 +18,20 @@ const volverDocumento = document.getElementById("volver-documento");
 const campos = { email: "email", countryCode: "country", docTypeCode: "doc-type", docNumber: "doc-number" };
 const etiquetas = { pending: "Aún no generado", issued: "Válido", failed: "No generado", revoked: "Revocado" };
 
+function detalle(item) {
+  const detail = document.createElement("div");
+  if (item.status === "revoked" && item.replacedBySlug) {
+    const replacement = document.createElement("a");
+    replacement.href = "/c/" + encodeURIComponent(item.replacedBySlug);
+    replacement.textContent = "Reemplazado por";
+    detail.append(replacement);
+    return detail;
+  }
+  const ayuda = item.status === "pending" ? "se genera al abrir el enlace" : "";
+  detail.textContent = [etiquetas[item.status] || item.status, ayuda, item.eventDate, item.venueName].filter(Boolean).join(" · ");
+  return detail;
+}
+
 function rolConActividad(label, activity) {
   if (!activity) return label;
   return label + ' — "' + activity + '"';
@@ -184,10 +198,7 @@ form.addEventListener("submit", (event) => {
       const link = document.createElement("a");
       link.href = "/c/" + encodeURIComponent(item.slug);
       link.textContent = item.eventName + " — " + rolConActividad(item.roleLabel, item.activityTitle);
-      const detail = document.createElement("div");
-      const ayuda = item.status === "pending" ? "se genera al abrir el enlace" : "";
-      detail.textContent = [etiquetas[item.status] || item.status, ayuda, item.eventDate, item.venueName].filter(Boolean).join(" · ");
-      line.append(link, detail);
+      line.append(link, detalle(item));
       if (item.badgeSlug) {
         const badge = document.createElement("div");
         const badgeLink = document.createElement("a");
