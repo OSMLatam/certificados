@@ -644,6 +644,7 @@ export class ParticipantsService {
         mode: certificate.mode,
         templateId: certificate.templateId,
         venueId: certificate.venueId,
+        hasFile: certificate.storedFileId !== null,
         badgeSlug: certificate.badgeAssertion?.slug ?? null,
       })),
     };

@@ -91,6 +91,9 @@ describe("participant edit", () => {
       const pendingRow = await prisma.certificate.findUniqueOrThrow({ where: { id: pending.id } });
       assert.equal(pendingRow.status, "pending");
       assert.equal(pendingRow.storedFileId, null);
+      const pendingView = saved.certificates.find((certificate) => certificate.id === pending.id);
+      assert.equal(pendingView?.hasFile, false);
+      assert.equal(pendingView?.mode, "pregenerated");
       assert.equal(await prisma.storedFile.findUnique({ where: { id: file.id } }), null);
       assert.deepEqual(deletedKeys, [storageKey]);
 

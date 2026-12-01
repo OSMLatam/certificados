@@ -35,6 +35,7 @@ type Certificate = {
   badgeSlug: string | null;
   mode: string;
   issueAttempts: number;
+  hasFile?: boolean;
 };
 
 type Venue = {
@@ -240,6 +241,9 @@ function EventBody({
               {person.certificates.map((certificate) => (
                 <li key={certificate.id}>
                   {certificate.roleCode}:{certificate.activityTitle ? ` "${certificate.activityTitle}"` : ""} · {STATUS[certificate.status] ?? certificate.status}
+                  {certificate.mode === "pregenerated" && certificate.status === "pending" && certificate.hasFile === false
+                    ? " · Falta subir el archivo"
+                    : ""}
                   {certificate.issueAttempts > 0 ? ` · ${certificate.issueAttempts} intentos` : ""} ·{" "}
                   <a href={`/c/${certificate.slug}`}>/c/{certificate.slug}</a>
                   {certificate.badgeSlug ? (
