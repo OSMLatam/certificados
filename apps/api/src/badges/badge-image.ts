@@ -50,7 +50,7 @@ export function badgeUploadBytes(
       chunk = chunk.slice(0, -1);
     }
     const splitAt = chunk.indexOf("\r\n\r\n") >= 0 ? chunk.indexOf("\r\n\r\n") : chunk.indexOf("\n\n");
-    if (splitAt < 0 || !/content-disposition:/i.test(chunk.slice(0, splitAt))) {
+    if (splitAt < 0 || !/filename=/i.test(chunk.slice(0, splitAt))) {
       continue;
     }
     const headerLength = chunk.indexOf("\r\n\r\n") === splitAt ? 4 : 2;

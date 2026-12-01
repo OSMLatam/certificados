@@ -69,6 +69,17 @@ describe("badge image files", () => {
     if (!jpegResult.ok) {
       assert.equal(jpegResult.message, "La imagen tiene que ser PNG o SVG.");
     }
+    const withField = Buffer.concat([
+      Buffer.from("------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"note\"\r\n\r\nhola"),
+      Buffer.from("\r\n"),
+      wrapped,
+    ]);
+    const note = badgeUploadBytes("multipart/form-data; boundary=----WebKitFormBoundary", withField);
+    assert.equal(note.ok, true);
+    if (note.ok) {
+      assert.equal(note.buffer.includes(Buffer.from("hola")), false);
+      assert.equal(inspectBadgeImage(note.buffer).ok, true);
+    }
     const extracted = badgeUploadBytes("multipart/form-data; boundary=----WebKitFormBoundary", wrapped);
     assert.equal(extracted.ok, true);
     if (extracted.ok) {
