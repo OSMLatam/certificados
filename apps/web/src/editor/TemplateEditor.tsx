@@ -86,6 +86,7 @@ export function TemplateEditor({ eventId }: { eventId: string }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const [legalFields, setLegalFields] = useState<{ field: string; label: string }[]>([]);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -265,6 +266,33 @@ export function TemplateEditor({ eventId }: { eventId: string }) {
     }
     setBaseline(layout);
     setStatus("Plantilla guardada.");
+  }
+
+  async function showSamplePdf() {
+    if (!template || !layout) {
+      return;
+    }
+    setError(null);
+    setStatus("Generando la vista previa…");
+    const response = await fetch(`/api/v1/admin/events/${eventId}/templates/${template.id}/preview`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ layout }),
+    });
+    if (!response.ok) {
+      setError(failureFromBody(await response.json().catch(() => null), response.status));
+      setStatus(template.name);
+      return;
+    }
+    const url = URL.createObjectURL(await response.blob());
+    setPreviewUrl((current) => {
+      if (current) {
+        URL.revokeObjectURL(current);
+      }
+      return url;
+    });
+    setStatus("Vista previa con datos de ejemplo. El folio y la fecha de expedición salen como —.");
   }
 
   async function upload(file: File) {
@@ -472,9 +500,12 @@ export function TemplateEditor({ eventId }: { eventId: string }) {
         <p>Arrastra cada texto. Las flechas del teclado lo mueven un píxel. Escape vuelve a los campos.</p>
         <p>El enlace imprime la dirección completa del certificado, por ejemplo https://certificados.osm.lat/c/C3FnrWz1n7V4. El código QR abre esa misma dirección.</p>
         <p>
-          <button type="button" onClick={() => setStatus("Vista previa con datos de ejemplo. El folio y la fecha de expedición salen como —.")}>
+          <button type="button" onClick={() => void showSamplePdf()} disabled={!layout || pending !== null}>
             Vista previa
           </button>
+          {previewUrl ? (
+            <iframe title="Vista previa del certificado" src={previewUrl} style={{ width: "100%", height: "480px", border: "1px solid #ccc" }} />
+          ) : null}
         </p>
         <div className="fields">
           {FIELDS.map((field) => {

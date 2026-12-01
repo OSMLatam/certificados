@@ -19,5 +19,6 @@ import { SendLinkController, SendLinkService } from "./send-link.service";
   imports: [AuthModule],
   controllers: [PublicCertificateController, RetryIssueController, PermalinkPageController, RobotsController, SearchController, SearchPageController, PrivacyPageController, AboutPageController, HelpPageController, SendLinkController],
   providers: [IssueService, PdfService, PermalinkThrottleGuard, SearchService, SearchThrottleGuard, SendLinkService, OutboundMail],
+  exports: [PdfService],
 })
 export class CertificatesModule {}

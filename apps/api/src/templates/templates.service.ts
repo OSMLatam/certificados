@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from "@nestjs/common";
+import QRCode from "qrcode";
 import { Prisma } from "@prisma/client";
 import {
   buildTemplatePackage,
@@ -15,6 +16,10 @@ import { readRoleCodes, validationFailed } from "../common/http";
 import { EventAccess } from "../events/event-access";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
+import { certificateFontFaceCss } from "../pdf/font-face";
+import { renderCertificateHtml, type CertificateValues } from "../pdf/certificate-html";
+import { PdfService } from "../pdf/pdf.service";
+import { buildLegalSnapshot, LEGAL_ROW_ID, legalTextValues } from "../legal/legal-snapshot";
 import { inspectImage } from "./image-file";
 import { readTemplateArchive } from "./template-archive";
 import { writeStoredZip } from "./stored-zip";
@@ -32,6 +37,7 @@ export class TemplatesService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(EventAccess) private readonly events: EventAccess,
     @Inject(StorageService) private readonly storage: StorageService,
+    @Optional() @Inject(PdfService) private readonly pdf?: PdfService,
   ) {}
 
   async list(eventId: string) {
@@ -54,6 +60,51 @@ export class TemplatesService {
       data: { layout: parsed as Prisma.InputJsonValue },
     });
     return this.toTemplate(updated, event.defaultTemplateId);
+  }
+
+  async previewPdf(eventId: string, templateId: string, layout: unknown): Promise<Buffer> {
+    if (!this.pdf) {
+      throw new ServiceUnavailableException({
+        statusCode: 503,
+        error: "Service Unavailable",
+        message: "No se pudo generar la vista previa.",
+      });
+    }
+    const event = await this.events.visible(eventId);
+    await this.findTemplate(eventId, templateId);
+    const parsed = this.parseLayout(layout);
+    const permalink = `${this.env.PUBLIC_BASE_URL.replace(/\/$/, "")}/c/C3FnrWz1n7V4`;
+    const values: CertificateValues = {
+      full_name: "Nombre del participante",
+      document: "CC 123456789",
+      role_label: "Asistente",
+      activity_title: "Título de la actividad",
+      event_name: event.name,
+      venue_name: "Sede",
+      event_date: formatPreviewDate(event.startDate),
+      certificate_slug: permalink,
+      permalink,
+      ...(await this.previewLegalValues()),
+    };
+    const qr = parsed.layers.find((layer) => layer.field === "permalink_qr");
+    const size = qr && qr.field === "permalink_qr" ? qr.size : 150;
+    const qrSvg = await QRCode.toString(permalink, { type: "svg", margin: 0, width: size });
+    const html = renderCertificateHtml({
+      layout: parsed,
+      values,
+      qrSvg,
+      fontFaceCss: certificateFontFaceCss(),
+      backgroundDataUri: await this.backgroundDataUri(eventId, templateId),
+    });
+    const pdf = await this.pdf.render(html);
+    if (!pdf.subarray(0, 4).equals(Buffer.from("%PDF"))) {
+      throw new ServiceUnavailableException({
+        statusCode: 503,
+        error: "Service Unavailable",
+        message: "No se pudo generar la vista previa.",
+      });
+    }
+    return pdf;
   }
 
   async setBackground(eventId: string, templateId: string, bytes: Buffer, adminUserId: string) {
@@ -323,6 +374,49 @@ export class TemplatesService {
     }
   }
 
+  private async previewLegalValues(): Promise<Record<string, string>> {
+    if (this.env.INSTANCE !== "ac3") {
+      return {};
+    }
+    const row = await this.prisma.instanceLegal.findUnique({
+      where: { id: LEGAL_ROW_ID },
+      include: { signers: true },
+    });
+    return legalTextValues(
+      buildLegalSnapshot(
+        {
+          entityName: row?.entityName ?? "",
+          nit: row?.nit ?? "",
+          representative: row?.representative ?? "",
+          issueCity: row?.issueCity ?? "",
+          disclaimer: row?.disclaimer ?? "",
+          signers: (row?.signers ?? []).map((signer) => ({
+            slot: signer.slot,
+            name: signer.name,
+            title: signer.title,
+            signature_storage_key: signer.signatureStorageKey,
+          })),
+        },
+        0,
+        new Date(),
+      ),
+      true,
+    );
+  }
+
+  private async backgroundDataUri(eventId: string, templateId: string): Promise<string | undefined> {
+    const template = await this.prisma.certificateTemplate.findFirst({
+      where: { id: templateId, eventId },
+      include: { backgroundFile: true },
+    });
+    const file = template?.backgroundFile;
+    if (!file) {
+      return undefined;
+    }
+    const bytes = await this.storage.get(file.storageKey);
+    return `data:${file.mimeType};base64,${bytes.toString("base64")}`;
+  }
+
   private async findTemplate(eventId: string, templateId: string) {
     const template = await this.prisma.certificateTemplate.findFirst({ where: { id: templateId, eventId } });
     if (!template) {
@@ -394,4 +488,13 @@ function packageFilename(eventName: string, roleCode: string | null): string {
     .slice(0, 60) || "evento";
   const roleSlug = roleCode ? roleCode.replace(/[^a-z0-9]+/gi, "-").toLowerCase() : "general";
   return `plantilla-${eventSlug}-${roleSlug}.zip`;
+}
+
+function formatPreviewDate(value: Date): string {
+  return new Intl.DateTimeFormat("es-CO", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(value);
 }

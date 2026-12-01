@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
+import { CertificatesModule } from "../certificates/certificates.module";
 import { EraseController } from "../participants/erase.controller";
 import { EraseService } from "../participants/erase.service";
 import { ParticipantSearchController } from "../participants/participant-search.controller";
@@ -13,7 +14,7 @@ import { TemplateCatalogController, TemplatesController } from "../templates/tem
 import { TemplatesService } from "../templates/templates.service";
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, CertificatesModule],
   controllers: [EventsController, TemplatesController, TemplateCatalogController, EraseController, ParticipantSearchController],
   providers: [EventAccess, EventsService, ParticipantsService, TemplatesService, EraseService, ParticipantSearchService, ParticipantSearchThrottleGuard],
 })

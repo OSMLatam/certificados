@@ -40,6 +40,17 @@ export class TemplatesController {
     return this.templates.create(id, parse(templateBody, body));
   }
 
+  @Post(":id/templates/:templateId/preview")
+  async preview(@Param("id") id: string, @Param("templateId") templateId: string, @Body() body: unknown) {
+    const parsed = parse(z.object({ layout: z.unknown() }), body);
+    const pdf = await this.templates.previewPdf(id, templateId, parsed.layout);
+    return new StreamableFile(pdf, {
+      type: "application/pdf",
+      disposition: 'inline; filename="vista-previa.pdf"',
+      length: pdf.length,
+    });
+  }
+
   @Patch(":id/templates/:templateId")
   update(@Param("id") id: string, @Param("templateId") templateId: string, @Body() body: unknown) {
     const parsed = parse(layoutBody, body);
