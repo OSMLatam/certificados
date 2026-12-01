@@ -201,6 +201,17 @@ export class MeController {
     return { ok: true };
   }
 
+  @Post("logout")
+  @HttpCode(200)
+  async logout(@Req() request: PublicRequest, @Res({ passthrough: true }) reply: HttpReply) {
+    await this.mappers.logout(request.headers.cookie);
+    reply.setHeader(
+      "Set-Cookie",
+      sessionCookie(this.env.MAPPER_SESSION_COOKIE_NAME, "", 0, this.env.NODE_ENV === "production"),
+    );
+    return { ok: true };
+  }
+
   @Post("contact-consent")
   @HttpCode(200)
   consent(@Req() request: PublicRequest, @Body() body: unknown) {

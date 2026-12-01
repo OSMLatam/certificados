@@ -218,6 +218,14 @@ export class MapperService {
     }
   }
 
+  async logout(cookieHeader: string | undefined): Promise<void> {
+    const token = readCookie(cookieHeader, this.env.MAPPER_SESSION_COOKIE_NAME);
+    if (!token) {
+      return;
+    }
+    await this.prisma.mapperSession.deleteMany({ where: { tokenHash: hashToken(token) } });
+  }
+
   async me(cookieHeader: string | undefined): Promise<MapperView> {
     this.requireOsm();
     const profile = await this.profileFromCookie(cookieHeader);
@@ -225,22 +233,13 @@ export class MapperService {
       throw new UnauthorizedException();
     }
     const linked = Boolean(profile.email && profile.linkedAt);
-    if (!linked) {
-      return {
-        osmId: profile.osmId.toString(),
-        osmUsername: profile.osmUsername,
-        linked: false,
-        email: null,
-        certificates: [],
-        badges: [],
-        contact: null,
-      };
-    }
-    const certificates = await this.prisma.certificate.findMany({
-      where: { participant: { email: profile.email, erasedAt: null }, event: { deletedAt: null } },
-      include: { event: true, badgeAssertion: { select: { slug: true } } },
-      orderBy: { createdAt: "desc" },
-    });
+    const certificates = linked
+      ? await this.prisma.certificate.findMany({
+          where: { participant: { email: profile.email, erasedAt: null }, event: { deletedAt: null } },
+          include: { event: true, badgeAssertion: { select: { slug: true } } },
+          orderBy: { createdAt: "desc" },
+        })
+      : [];
     const badges = await this.prisma.badgeAssertion.findMany({
       where: { osmProfileId: profile.id, badgeClass: { type: "osm_activity" } },
       include: { badgeClass: true },
@@ -249,9 +248,9 @@ export class MapperService {
     return {
       osmId: profile.osmId.toString(),
       osmUsername: profile.osmUsername,
-      linked: true,
-      email: profile.email,
-      contact: this.consents ? await this.consents.view(profile.email) : { accepted: false, acceptedOn: null },
+      linked,
+      email: linked ? profile.email : null,
+      contact: linked && this.consents ? await this.consents.view(profile.email!) : linked ? { accepted: false, acceptedOn: null } : null,
       certificates: certificates.map((certificate) => ({
         slug: certificate.slug,
         eventName: certificate.event.name,

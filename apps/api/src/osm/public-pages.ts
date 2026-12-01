@@ -65,6 +65,7 @@ export function mePage(chrome: PublicChrome, siteKey: string, communityName: str
   const widget = turnstileWidget(siteKey);
   const sentence = escapeHtml(contactConsentSentence(communityName));
   const main = `<h1>Mis certificados e insignias</h1>
+<p id="sesion" hidden>Entraste como <strong id="usuario"></strong>. <button type="button" id="salir">Salir</button></p>
 <p id="estado" class="status" role="status">Cargando…</p>
 <p id="entrar" hidden><a class="button-link" href="/api/v1/public/auth/osm/start">Entrar con OpenStreetMap</a></p>
 <form id="vincular" hidden>
@@ -87,8 +88,10 @@ export function mePage(chrome: PublicChrome, siteKey: string, communityName: str
   <button type="button" id="retirar-contacto">Retirar el permiso</button>
 </section>
 <section id="listas" hidden>
-  <h2>Certificados</h2>
-  <ul id="certificados"></ul>
+  <div id="bloque-certificados">
+    <h2>Certificados</h2>
+    <ul id="certificados"></ul>
+  </div>
   <h2>Insignias de actividad</h2>
   <ul id="insignias"></ul>
 </section>`;
@@ -117,13 +120,30 @@ async function cargar() {
     estado.textContent = data.message || "No se pudo abrir tu cuenta.";
     return;
   }
+  document.getElementById("sesion").hidden = false;
+  document.getElementById("usuario").textContent = data.osmUsername;
+  listas.hidden = false;
+  const certificados = document.getElementById("certificados");
+  const insignias = document.getElementById("insignias");
+  if (!data.badges.length) insignias.append("No hay insignias de actividad.");
+  for (const item of data.badges) {
+    const li = document.createElement("li");
+    li.append(enlace("/b/" + item.slug, item.name));
+    insignias.append(li);
+  }
   if (!data.linked) {
     estado.textContent = "Vincula el correo con el que te registraste en un evento. Te enviaremos un código.";
     vincular.hidden = false;
+    document.getElementById("bloque-certificados").hidden = true;
     return;
   }
-  estado.textContent = "Sesión de " + data.osmUsername + ".";
-  listas.hidden = false;
+  estado.textContent = "";
+  if (!data.certificates.length) certificados.append("No hay certificados con ese correo.");
+  for (const item of data.certificates) {
+    const li = document.createElement("li");
+    li.append(enlace("/c/" + item.slug, item.eventName + " (" + item.roleCode + ")"));
+    certificados.append(li);
+  }
   const contacto = document.getElementById("contacto");
   const contactoEstado = document.getElementById("contacto-estado");
   const oferta = document.getElementById("contacto-oferta");
@@ -135,21 +155,11 @@ async function cargar() {
   oferta.hidden = aceptado;
   dar.hidden = aceptado;
   retirar.hidden = !aceptado;
-  const certificados = document.getElementById("certificados");
-  const insignias = document.getElementById("insignias");
-  if (!data.certificates.length) certificados.append("No hay certificados con ese correo.");
-  for (const item of data.certificates) {
-    const li = document.createElement("li");
-    li.append(enlace("/c/" + item.slug, item.eventName + " (" + item.roleCode + ")"));
-    certificados.append(li);
-  }
-  if (!data.badges.length) insignias.append("No hay insignias de actividad.");
-  for (const item of data.badges) {
-    const li = document.createElement("li");
-    li.append(enlace("/b/" + item.slug, item.name));
-    insignias.append(li);
-  }
 }
+document.getElementById("salir").addEventListener("click", async () => {
+  await fetch("/api/v1/public/me/logout", { method: "POST", credentials: "include" });
+  location.reload();
+});
 vincular.addEventListener("submit", async (event) => {
   event.preventDefault();
   correo = document.getElementById("email").value.trim();

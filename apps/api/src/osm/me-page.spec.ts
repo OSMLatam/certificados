@@ -22,5 +22,12 @@ describe("mapper account page", () => {
     assert.equal(html.includes(contactConsentSentence("Comunidad OpenStreetMap Latam")), true);
     assert.equal(html.includes("Enviar código"), true);
     assert.equal(html.includes("Ley "), false);
+    assert.match(html, /Entraste como <strong id="usuario"><\/strong>/);
+    assert.match(html, /<button type="button" id="salir">Salir<\/button>/);
+    assert.match(html, /public\/me\/logout/);
+    assert.match(html, /for \(const item of data\.badges\)/);
+    const unlinked = html.slice(html.indexOf("if (!data.linked)"), html.indexOf("estado.textContent = \"\";"));
+    assert.equal(unlinked.includes("return"), true);
+    assert.equal(unlinked.includes("data.badges"), false);
   });
 });

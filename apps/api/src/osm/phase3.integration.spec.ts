@@ -225,6 +225,11 @@ describe("phase 3 osm activity", () => {
       });
       const cookie = `${env.MAPPER_SESSION_COOKIE_NAME}=${token}`;
       await prisma.osmProfile.update({ where: { id: profile.id }, data: { email: null, linkedAt: null } });
+      const unlinked = await mappers.me(cookie);
+      assert.equal(unlinked.linked, false);
+      assert.equal(unlinked.osmUsername, profile.osmUsername);
+      assert.equal(unlinked.badges.some((item) => item.slug === linkedBadge?.slug), true);
+      assert.equal(unlinked.certificates.length, 0);
       await mappers.requestCode(cookie, linkedEmail, mail, null);
       const code = /código es (\d{6})/.exec(sent.at(-1)?.text ?? "")?.[1];
       assert.ok(code);
