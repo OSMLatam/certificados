@@ -129,6 +129,7 @@ Llena el formulario **Alta individual** y haz clic en **Agregar participante**. 
 ### 5.3. Varios a la vez (Importar CSV)
 1. Haz clic en **Descargar la plantilla**: es un CSV de ejemplo con las columnas correctas, separadas por punto y coma:
    `full_name;email;country_code;doc_type;doc_number;role;activity_title;venue_code`
+   La plantilla también trae `acepta_contacto`. Esa columna es opcional: `si` guarda el permiso para escribirle sobre OpenStreetMap, `no` o vacío no lo guarda, y si la columna no viene no hay permiso. No retira un permiso que la persona ya dio en Mi cuenta.
 2. Llénalo en una hoja de cálculo y guárdalo como **CSV UTF-8** (para no perder las tildes). Ejemplo:
 
    ```

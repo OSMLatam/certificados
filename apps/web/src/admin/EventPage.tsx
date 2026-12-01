@@ -500,6 +500,8 @@ function EventBody({
         <h2>Importar CSV</h2>
         <p>
           <a href={`/api/v1/admin/events/${eventId}/participants/import/template`}>Descargar la plantilla</a>
+          {" "}
+          La columna <code>acepta_contacto</code> es opcional (<code>si</code> o <code>no</code>). Si no viene, no hay permiso para escribirles sobre OpenStreetMap. El correo del certificado se guarda igual.
         </p>
         <label htmlFor="csv-file">Archivo CSV</label>
         <input id="csv-file" name="csv" type="file" accept=".csv,text/csv" />

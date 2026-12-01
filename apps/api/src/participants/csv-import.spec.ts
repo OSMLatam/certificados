@@ -14,6 +14,7 @@ const row = (overrides: Partial<ParticipantCsvRow> = {}): ParticipantCsvRow => (
   role: "asistente",
   activityTitle: "",
   venueCode: "",
+  contactOptIn: null,
   ...overrides,
 });
 

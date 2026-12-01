@@ -31,6 +31,7 @@ export type PlannedParticipant = {
   document: StoredDocument | null;
   certificates: PlannedCertificate[];
   completedFields: Array<"email" | "document">;
+  contactOptIn: boolean;
 };
 
 export type ExistingParticipant = {
@@ -328,6 +329,7 @@ export function planParticipantImport(input: {
       document: stored ?? incoming,
       certificates,
       completedFields,
+      contactOptIn: group.some((item) => item.row.contactOptIn === true),
     });
   }
 

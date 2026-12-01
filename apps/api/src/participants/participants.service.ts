@@ -16,6 +16,7 @@ import { readRoleCodes, validationFailed } from "../common/http";
 import { EventAccess } from "../events/event-access";
 import { resolveCertificateTemplate, resolveVenueId } from "../events/event-rules";
 import { PrismaService } from "../prisma/prisma.service";
+import { ContactConsentService } from "../privacy/contact-consent.service";
 import { StorageService } from "../storage/storage.service";
 import { ensureEventRoleBadge, revokeEventRoleBadge } from "../badges/badge-sync";
 import { planParticipantImport, type ImportIssue } from "./csv-import";
@@ -59,6 +60,7 @@ export class ParticipantsService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(EventAccess) private readonly events: EventAccess,
     @Optional() @Inject(StorageService) private readonly storage?: StorageService,
+    @Optional() @Inject(ContactConsentService) private readonly consents?: ContactConsentService,
   ) {}
 
   async list(eventId: string, page: number, pageSize: number) {
@@ -139,6 +141,7 @@ export class ParticipantsService {
         role,
         activityTitle: body.activityTitle ?? "",
         venueCode: body.venueCode ?? "",
+        contactOptIn: null,
       })),
     );
     if (!planned.ok) {
@@ -282,6 +285,15 @@ export class ParticipantsService {
               ipAddress,
               metadata: { fields: person.completedFields },
             },
+          });
+        }
+        if (person.contactOptIn && person.email && this.consents) {
+          await this.consents.applyChoice(tx, {
+            email: person.email,
+            accepted: true,
+            source: "csv",
+            adminUserId,
+            ipAddress,
           });
         }
       }

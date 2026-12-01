@@ -332,6 +332,7 @@ function asParticipant(row: PregeneratedCsvRow): ParticipantCsvRow {
     role: row.role,
     activityTitle: row.activityTitle,
     venueCode: "",
+    contactOptIn: null,
   };
 }
 

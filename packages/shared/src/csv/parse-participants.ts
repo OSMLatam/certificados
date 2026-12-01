@@ -13,6 +13,8 @@ export const MAX_PARTICIPANT_CSV_ROWS = 5000;
 
 export type ParticipantCsvHeader = (typeof PARTICIPANT_CSV_HEADERS)[number];
 
+export const OPTIONAL_PARTICIPANT_CSV_HEADERS = ["acepta_contacto"] as const;
+
 export type ParticipantCsvRow = {
   row: number;
   fullName: string;
@@ -23,6 +25,8 @@ export type ParticipantCsvRow = {
   role: string;
   activityTitle: string;
   venueCode: string;
+  /** null when the column is absent or empty. true is si/sí. false is no. */
+  contactOptIn: boolean | null;
 };
 
 export type CsvIssue = {
@@ -31,7 +35,7 @@ export type CsvIssue = {
   message: string;
 };
 
-const HEADER_FIELDS: Record<ParticipantCsvHeader, keyof Omit<ParticipantCsvRow, "row">> = {
+const HEADER_FIELDS: Record<ParticipantCsvHeader, keyof Omit<ParticipantCsvRow, "row" | "contactOptIn">> = {
   full_name: "fullName",
   email: "email",
   country_code: "countryCode",
@@ -45,12 +49,12 @@ const HEADER_FIELDS: Record<ParticipantCsvHeader, keyof Omit<ParticipantCsvRow, 
 /** UTF-8 CSV with the columns an editor fills in and uploads again. */
 export function participantCsvTemplate(): string {
   const examples = [
-    ["Ana García", "ana@example.org", "CO", "CC", "1234567890", "asistente", "", ""],
-    ["Ana García", "ana@example.org", "CO", "CC", "1234567890", "voluntario", "", ""],
-    ["Carlos López", "carlos@example.org", "CO", "CE", "987654321", "ponente", "Mapping con OpenStreetMap", "BOG"],
-    ["María Ruiz", "maria@example.org", "CO", "CC", "5555555555", "asistente", "", ""],
+    ["Ana García", "ana@example.org", "CO", "CC", "1234567890", "asistente", "", "", "si"],
+    ["Ana García", "ana@example.org", "CO", "CC", "1234567890", "voluntario", "", "", "si"],
+    ["Carlos López", "carlos@example.org", "CO", "CE", "987654321", "ponente", "Mapping con OpenStreetMap", "BOG", "no"],
+    ["María Ruiz", "maria@example.org", "CO", "CC", "5555555555", "asistente", "", "", ""],
   ];
-  const lines = [PARTICIPANT_CSV_HEADERS.join(";"), ...examples.map((row) => row.join(";"))];
+  const lines = [[...PARTICIPANT_CSV_HEADERS, "acepta_contacto"].join(";"), ...examples.map((row) => row.join(";"))];
   return `\uFEFF${lines.join("\n")}\n`;
 }
 
@@ -74,15 +78,29 @@ export function parseParticipantCsv(text: string): { ok: true; rows: Participant
   }
 
   const rows: ParticipantCsvRow[] = [];
+  const rowIssues: CsvIssue[] = [];
+  const contactIndex = indexes.get("acepta_contacto" as ParticipantCsvHeader);
   for (let index = 1; index < records.records.length; index += 1) {
     const record = records.records[index] ?? [];
     const values = Object.fromEntries(
       PARTICIPANT_CSV_HEADERS.map((header) => [HEADER_FIELDS[header], (record[indexes.get(header) ?? 0] ?? "").trim()]),
-    ) as Omit<ParticipantCsvRow, "row">;
+    ) as Omit<ParticipantCsvRow, "row" | "contactOptIn">;
     if (PARTICIPANT_CSV_HEADERS.every((header) => values[HEADER_FIELDS[header]] === "")) {
       continue;
     }
-    rows.push({ row: index + 1, ...values });
+    let contactOptIn: boolean | null = null;
+    if (contactIndex !== undefined) {
+      const choice = parseContactChoice(record[contactIndex] ?? "");
+      if (!choice.ok) {
+        rowIssues.push({ row: index + 1, field: "acepta_contacto", message: "Usa si o no." });
+        continue;
+      }
+      contactOptIn = choice.accepted;
+    }
+    rows.push({ row: index + 1, ...values, contactOptIn });
+  }
+  if (rowIssues.length > 0) {
+    return { ok: false, issues: rowIssues };
   }
   if (rows.length === 0) {
     return { ok: false, issues: [{ row: 0, field: "file", message: "El archivo no tiene participantes." }] };
@@ -96,12 +114,29 @@ export function parseParticipantCsv(text: string): { ok: true; rows: Participant
   return { ok: true, rows };
 }
 
+const KNOWN_HEADERS = new Set<string>([...PARTICIPANT_CSV_HEADERS, ...OPTIONAL_PARTICIPANT_CSV_HEADERS]);
+
+/** Empty and a missing column mean "no answer". Only si/sí grants contact permission. */
+export function parseContactChoice(value: string): { ok: true; accepted: boolean | null } | { ok: false } {
+  const text = value.trim().toLowerCase();
+  if (text === "") {
+    return { ok: true, accepted: null };
+  }
+  if (text === "si" || text === "sí") {
+    return { ok: true, accepted: true };
+  }
+  if (text === "no") {
+    return { ok: true, accepted: false };
+  }
+  return { ok: false };
+}
+
 function headerIssuesFor(header: string[]): CsvIssue[] {
   const issues: CsvIssue[] = [];
   const seen = new Set<string>();
   for (const name of header) {
     const key = name.trim().toLowerCase();
-    if (!PARTICIPANT_CSV_HEADERS.includes(key as ParticipantCsvHeader)) {
+    if (!KNOWN_HEADERS.has(key)) {
       issues.push({ row: 1, field: key || "file", message: "Esa columna no pertenece a la plantilla." });
       continue;
     }
