@@ -207,8 +207,16 @@ describe("phase 2 badges and legal snapshot", () => {
       await prisma.permalinkAccessLog.create({ data: { certificateId: volunteer.id, userAgent: "fase2" } });
       await erase.erase(admin.id, created.id, "127.0.0.1");
       const erased = await prisma.participant.findUnique({ where: { id: created.id } });
-      assert.equal(erased?.email, null);
-      assert.equal(erased?.fullName, "Persona borrada");
+      assert.equal(erased?.email, `erased-${created.id}@erased.invalid`);
+      assert.equal(erased?.fullName, "Titular suprimido");
+      const erasedCertificate = await prisma.certificate.findUnique({
+        where: { id: volunteer.id },
+        include: { badgeAssertion: true },
+      });
+      assert.equal(erasedCertificate?.status, "revoked");
+      assert.equal(erasedCertificate?.revokeReason, "data_erasure");
+      assert.equal(erasedCertificate?.badgeAssertion?.recipientName, "");
+      assert.equal(erasedCertificate?.badgeAssertion?.status, "revoked");
       const reused = await participants.create(eventId, { fullName: "Otra Persona", email, roles: ["voluntario"] });
       assert.equal(reused.email, email);
       const logs = await prisma.permalinkAccessLog.count({ where: { certificateId: volunteer.id } });

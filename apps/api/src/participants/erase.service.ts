@@ -30,12 +30,16 @@ export class EraseService {
         await tx.permalinkAccessLog.deleteMany({ where: { certificateId: { in: certificateIds } } });
       }
       for (const certificate of person.certificates) {
+        await tx.certificate.update({
+          where: { id: certificate.id },
+          data: {
+            status: "revoked",
+            revokedAt: certificate.revokedAt ?? when,
+            revokeReason: "data_erasure",
+          },
+        });
         if (certificate.status !== "revoked") {
-          await tx.certificate.update({
-            where: { id: certificate.id },
-            data: { status: "revoked", revokedAt: when, revokeReason: "participant_erase" },
-          });
-          await revokeEventRoleBadge(tx, certificate.id, "participant_erase", when);
+          await revokeEventRoleBadge(tx, certificate.id, "data_erasure", when);
           await tx.auditLog.create({
             data: {
               adminUserId,
@@ -43,17 +47,23 @@ export class EraseService {
               entityType: "certificate",
               entityId: certificate.id,
               ipAddress,
-              metadata: { reason: "participant_erase" },
+              metadata: { reason: "data_erasure" },
             },
           });
         }
+      }
+      if (certificateIds.length > 0) {
+        await tx.badgeAssertion.updateMany({
+          where: { certificateId: { in: certificateIds } },
+          data: { recipientName: "" },
+        });
       }
       await scrubParticipantAudit(tx, person, certificateIds);
       await tx.participant.update({
         where: { id: person.id },
         data: {
-          fullName: "Persona borrada",
-          email: null,
+          fullName: "Titular suprimido",
+          email: `erased-${person.id}@erased.invalid`,
           countryCode: null,
           docTypeCode: null,
           docNumber: null,
