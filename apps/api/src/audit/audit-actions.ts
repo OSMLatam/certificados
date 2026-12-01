@@ -19,6 +19,7 @@ export const AUDIT_ACTIONS = [
   "badge_awardees_import",
   "osm_job_run",
   "certificate_send_link",
+  "certificate_send_link_failed",
   "data_reset",
 ] as const;
 

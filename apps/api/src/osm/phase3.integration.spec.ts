@@ -28,6 +28,8 @@ const mailEnv = {
   SMTP_FROM: "",
   MAIL_FROM_DEFAULT: "State of the Map Latam <state@osmlatam.org>",
   MAIL_ALLOWED_DOMAINS: "osmlatam.org,osm.lat",
+  SMTP_USER: "state@osmlatam.org",
+  SMTP_PASS: "s3cret-value",
 } as AppEnv;
 
 describe("phase 3 osm activity", () => {
@@ -187,6 +189,29 @@ describe("phase 3 osm activity", () => {
       ]);
       assert.equal(parallel.filter((result) => result.status === "fulfilled").length, 1);
       assert.equal(parallel.filter((result) => result.status === "rejected").length, 1);
+      await prisma.auditLog.deleteMany({ where: { action: "certificate_send_link", entityId: certificate.id } });
+      const failing = {
+        async send() {
+          throw new Error("535 5.7.8 authentication failed for state@osmlatam.org s3cret-value");
+        },
+      };
+      await assert.rejects(
+        () => links.send(admin.id, certificate.id, null, failing),
+        (error: unknown) => {
+          if (!(error instanceof HttpException) || error.getStatus() !== 502) {
+            return false;
+          }
+          const body = JSON.stringify(error.getResponse());
+          return body.includes("No se pudo enviar el correo:") && !body.includes("s3cret-value") && !body.includes("state@osmlatam.org");
+        },
+      );
+      const failedSend = await prisma.auditLog.findFirst({
+        where: { action: "certificate_send_link_failed", entityId: certificate.id },
+      });
+      assert.ok(failedSend);
+      assert.equal(JSON.stringify(failedSend.metadata).includes("s3cret-value"), false);
+      assert.equal(await prisma.auditLog.count({ where: { action: "certificate_send_link", entityId: certificate.id } }), 0);
+      await links.send(admin.id, certificate.id, null, mail);
 
       const token = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "");
       const profile = await prisma.osmProfile.findUniqueOrThrow({ where: { osmId: BigInt(linkedId) } });

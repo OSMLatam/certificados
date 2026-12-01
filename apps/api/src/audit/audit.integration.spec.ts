@@ -61,7 +61,7 @@ describe("audit log", () => {
         },
       });
 
-      for (const action of ["badge_revoke", "participant_erase", "instance_legal_patch"] as const) {
+      for (const action of ["badge_revoke", "participant_erase", "instance_legal_patch", "certificate_send_link_failed"] as const) {
         assert.equal(parseAuditQuery({ action }).action, action);
       }
 

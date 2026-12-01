@@ -1,4 +1,4 @@
-import { Controller, HttpCode, HttpException, Inject, Injectable, NotFoundException, Param, Post, Req, UseGuards } from "@nestjs/common";
+import { Controller, HttpCode, HttpException, Inject, Injectable, Logger, NotFoundException, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { AdminGuard, type AdminRequest } from "../auth/admin.guard";
 import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
@@ -12,6 +12,8 @@ const PER_INSTANCE_HOUR = 50;
 
 @Injectable()
 export class SendLinkService {
+  private readonly logger = new Logger(SendLinkService.name);
+
   constructor(
     @Inject(ENV) private readonly env: AppEnv,
     @Inject(PrismaService) private readonly prisma: PrismaService,
@@ -51,8 +53,22 @@ export class SendLinkService {
     try {
       await mail.send(message);
     } catch (error) {
+      const failure = describeMailFailure(error, [this.env.SMTP_PASS, this.env.SMTP_USER]);
       await this.prisma.auditLog.delete({ where: { id: reservedId } }).catch(() => undefined);
-      throw error;
+      await this.prisma.auditLog
+        .create({
+          data: {
+            adminUserId,
+            action: "certificate_send_link_failed",
+            entityType: "certificate",
+            entityId: certificate.id,
+            ipAddress,
+            metadata: { from: message.from, replyTo, error: failure.detail },
+          },
+        })
+        .catch(() => undefined);
+      this.logger.warn(failure.publicMessage);
+      throw new HttpException({ statusCode: 502, error: "Bad Gateway", message: failure.publicMessage }, 502);
     }
     return { ok: true };
   }
@@ -114,6 +130,20 @@ export class SendLinkController {
   send(@Req() request: AdminRequest & { ip?: string }, @Param("id") id: string) {
     return this.links.send(request.adminUser!.id, id, request.ip ?? null, this.mail);
   }
+}
+
+export function describeMailFailure(error: unknown, secrets: string[]): { detail: string; publicMessage: string } {
+  const raw = error instanceof Error && error.message.trim() ? error.message : "el servidor de correo rechazó el envío";
+  let detail = raw.replace(/\s+/g, " ").trim();
+  for (const secret of secrets) {
+    if (secret) {
+      detail = detail.split(secret).join("***");
+    }
+  }
+  if (detail.length > 180) {
+    detail = `${detail.slice(0, 177)}…`;
+  }
+  return { detail, publicMessage: `No se pudo enviar el correo: ${detail}` };
 }
 
 function senderFor(

@@ -1129,7 +1129,7 @@ paths:
       tags: [Admin Certificates]
       operationId: sendCertificateLink
       summary: Envía el enlace del certificado por correo
-      description: Reserva el envío antes de mandar el mensaje. Un certificado, como máximo, cada 15 minutos.
+      description: Reserva el envío antes de mandar el mensaje. Un certificado, como máximo, cada 15 minutos. Un fallo de SMTP no consume ese tope.
       security:
         - session: []
       parameters:
@@ -1143,6 +1143,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "502":
+          description: "El SMTP rechazó el envío. El mensaje explica el fallo en español y no incluye secretos."
         "503":
           description: El correo de salida no está configurado.
   /api/v1/admin/events/{id}/templates/{templateId}/preview:
