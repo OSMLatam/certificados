@@ -975,6 +975,36 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /api/v1/public/site:
+    get:
+      tags: [Public]
+      operationId: getPublicSite
+      summary: Marca pública de esta instancia
+      responses:
+        "200":
+          description: Nombre, colores, logo y si esta instancia emite insignias.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [siteName, primaryColor, badgesEnabled, osmPublic]
+                properties:
+                  siteName:
+                    type: string
+                  logoUrl:
+                    type: string
+                  faviconUrl:
+                    type: string
+                  primaryColor:
+                    type: string
+                  accentColor:
+                    type: string
+                  showAccent:
+                    type: boolean
+                  badgesEnabled:
+                    type: boolean
+                  osmPublic:
+                    type: boolean
   /api/v1/public/search:
     post:
       tags: [Public]

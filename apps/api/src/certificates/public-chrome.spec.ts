@@ -21,4 +21,28 @@ describe("public chrome", () => {
     assert.match(softwareCredit(chrome), /Software libre — <a href="https:\/\/github.com\/OSMLatam\/certificados">certificados<\/a> \(MIT\)/);
     assert.equal(softwareCredit({ ...chrome, creditEnabled: false }), "");
   });
+
+  it("shows the instance sentence, the logo and no OSM links", () => {
+    const ac3 = {
+      ...chrome,
+      siteName: "Certificados AC3",
+      aboutText: "Certificados AC3 es el sistema de la Asociación.",
+      logoUrl: "/assets/logo.svg",
+      faviconUrl: "/assets/favicon-32.png",
+      primaryColor: "#001487",
+      accentColor: "#FF6B5D",
+      osmPublic: false,
+      badgesEnabled: false,
+    };
+    const html = publicDocument({ title: "Acerca de", chrome: ac3, main: aboutMain(ac3) });
+    assert.match(html, /Certificados AC3 es el sistema de la Asociación\./);
+    assert.match(html, /alt="Certificados AC3"/);
+    assert.match(html, /src="\/assets\/logo\.svg"/);
+    assert.match(html, /href="\/assets\/favicon-32\.png"/);
+    assert.match(html, /--primary: #001487/);
+    assert.match(html, /class="brand-rule"/);
+    assert.equal(html.includes('href="/osm"'), false);
+    assert.equal(html.includes('href="/me"'), false);
+    assert.equal(html.includes("despliegue independiente"), false);
+  });
 });

@@ -5,3 +5,6 @@ services:
   api:
     environment:
       INSTANCE: ac3
+  web:
+    environment:
+      INSTANCE: ac3

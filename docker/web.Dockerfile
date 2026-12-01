@@ -20,3 +20,6 @@ COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/proxy-headers.conf /etc/nginx/proxy-headers.conf
 COPY docker/security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
+COPY docker/instances /usr/share/nginx/instances
+COPY docker/web-entrypoint.d/40-instance-brand.sh /docker-entrypoint.d/40-instance-brand.sh
+RUN chmod 755 /docker-entrypoint.d/40-instance-brand.sh

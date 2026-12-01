@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { BrandHeader } from "./site";
 
 export function LoginPage() {
   useEffect(() => {
@@ -10,6 +11,7 @@ export function LoginPage() {
       <a className="skip" href="#contenido">
         Saltar al contenido
       </a>
+      <BrandHeader />
       <main className="admin" id="contenido">
         <h1>Entrar al panel</h1>
         <p>El acceso usa tu cuenta de OpenStreetMap. No hay contraseña de este sitio.</p>

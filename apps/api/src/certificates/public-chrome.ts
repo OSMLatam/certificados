@@ -1,3 +1,5 @@
+import { brandColors, iconLinks, safeBrandUrl } from "./brand";
+
 export type PublicChrome = {
   siteName: string;
   footerText: string;
@@ -5,11 +7,20 @@ export type PublicChrome = {
   softwareName: string;
   softwareRepoUrl: string;
   creditText: string;
+  logoUrl?: string;
+  faviconUrl?: string;
+  primaryColor?: string;
+  accentColor?: string;
+  orgUrl?: string;
+  aboutText?: string;
+  badgesEnabled?: boolean;
+  osmPublic?: boolean;
 };
 
 export function publicDocument(options: { title: string; chrome: PublicChrome; main: string; script?: string; head?: string }): string {
   const script = options.script ? `<script>\n${options.script}\n</script>` : "";
-  const head = options.head ?? "";
+  const colors = brandColors(options.chrome.primaryColor ?? "#0b3d0b", options.chrome.accentColor ?? "#7ebc6f");
+  const head = `${iconLinks(options.chrome.faviconUrl ?? "")}\n${options.head ?? ""}`;
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -19,6 +30,7 @@ export function publicDocument(options: { title: string; chrome: PublicChrome; m
 <title>${escapeHtml(options.title)}</title>
 ${head}
 <style>
+  :root { --primary: ${colors.primary}; --accent: ${colors.accent}; }
   body { margin: 0; font-family: "Liberation Sans", "Noto Sans", sans-serif; background: #f4f7f4; color: #1a1a1a; }
   main, footer { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem; }
   footer { padding-top: 0; }
@@ -29,10 +41,13 @@ ${head}
   label { display: block; font-weight: 700; }
   input, select { font: inherit; width: 100%; max-width: 22rem; padding: 0.4rem; box-sizing: border-box; }
   input:disabled, select:disabled { background: #e4e8e4; color: #6a736a; cursor: not-allowed; }
-  button { font: inherit; background: #0b3d0b; color: #fff; border: 0; border-radius: 4px; padding: 0.5rem 0.9rem; cursor: pointer; }
-  button.switch { display: inline-block; width: auto; margin-top: 0.35rem; padding: 0; background: transparent; color: #0b3d0b; text-decoration: underline; border-radius: 0; }
-  a { color: #0b3d0b; }
-  a:focus, button:focus, input:focus, select:focus { outline: 3px solid #0b3d0b; outline-offset: 2px; }
+  button { font: inherit; background: var(--primary); color: #fff; border: 0; border-radius: 4px; padding: 0.5rem 0.9rem; cursor: pointer; }
+  button.switch { display: inline-block; width: auto; margin-top: 0.35rem; padding: 0; background: transparent; color: var(--primary); text-decoration: underline; border-radius: 0; }
+  a { color: var(--primary); }
+  a:focus, button:focus, input:focus, select:focus { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .brand { background: var(--primary); padding: 0.75rem 1.25rem 0; }
+  .brand img { display: block; max-height: 3.25rem; width: auto; background: #fff; padding: 0.35rem 0.55rem; }
+  .brand-rule { display: block; height: 4px; margin-top: 0.75rem; background: var(--accent); }
   .skip { position: absolute; left: -999px; top: 0; background: #fff; color: #1a1a1a; padding: 0.4rem 0.6rem; }
   .skip:focus { left: 1rem; top: 1rem; }
   nav a { margin-right: 1rem; }
@@ -47,6 +62,7 @@ ${head}
 </head>
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
+${publicHeader(options.chrome, colors.showAccent)}
 <main id="contenido">
 ${options.main}
 </main>
@@ -57,14 +73,18 @@ ${script}
 }
 
 export function publicFooter(chrome: PublicChrome): string {
-  const organization = chrome.footerText ? `<p>${escapeHtml(chrome.footerText)}</p>` : "";
+  const organization = organizationLine(chrome);
+  const osmLinks =
+    chrome.osmPublic === false
+      ? ""
+      : `
+    <a href="/osm">Insignias OSM</a>
+    <a href="/me">Mi cuenta</a>`;
   return `<footer>
   <p>${escapeHtml(chrome.siteName)}</p>
   ${organization}
   <nav aria-label="Sitio">
-    <a href="/">Buscar certificados</a>
-    <a href="/osm">Insignias OSM</a>
-    <a href="/me">Mi cuenta</a>
+    <a href="/">Buscar certificados</a>${osmLinks}
     <a href="/privacy">Datos personales</a>
     <a href="/about">Acerca de</a>
     <a href="/help">Ayuda</a>
@@ -72,6 +92,24 @@ export function publicFooter(chrome: PublicChrome): string {
   </nav>
   ${softwareCredit(chrome)}
 </footer>`;
+}
+
+function publicHeader(chrome: PublicChrome, showAccent: boolean): string {
+  const logo = safeBrandUrl(chrome.logoUrl ?? "");
+  if (!logo) {
+    return "";
+  }
+  const rule = showAccent ? `<span class="brand-rule" aria-hidden="true"></span>` : "";
+  return `<header class="brand"><img src="${escapeHtml(logo)}" alt="${escapeHtml(chrome.siteName)}">${rule}</header>`;
+}
+
+function organizationLine(chrome: PublicChrome): string {
+  if (!chrome.footerText) {
+    return "";
+  }
+  const href = safeBrandUrl(chrome.orgUrl ?? "");
+  const text = escapeHtml(chrome.footerText);
+  return href ? `<p><a href="${escapeHtml(href)}">${text}</a></p>` : `<p>${text}</p>`;
 }
 
 export function softwareCredit(chrome: PublicChrome): string {
@@ -93,8 +131,11 @@ export function aboutMain(chrome: PublicChrome): string {
   const repo = href
     ? `<a href="${escapeHtml(href)}">${escapeHtml(chrome.softwareRepoUrl)}</a>`
     : escapeHtml(chrome.softwareRepoUrl);
+  const intro = chrome.aboutText?.trim()
+    ? `<p>${escapeHtml(chrome.aboutText.trim())}</p>`
+    : `<p>${escapeHtml(chrome.siteName)} es un despliegue independiente. Los certificados los emite esta instancia.</p>`;
   return `<h1>Acerca de</h1>
-<p>${escapeHtml(chrome.siteName)} es un despliegue independiente. Los certificados los emite esta instancia.</p>
+${intro}
 <p>El programa se llama ${escapeHtml(chrome.softwareName)}. Su código está en ${repo} y se publica con licencia MIT.</p>`;
 }
 

@@ -1,5 +1,15 @@
 import { z } from "zod";
 
+const hexColor = (fallback: string) =>
+  z
+    .string()
+    .default(fallback)
+    .transform((value) => {
+      const trimmed = value.trim();
+      return trimmed === "" ? fallback : trimmed;
+    })
+    .refine((value) => /^#[0-9A-Fa-f]{6}$/.test(value), "Use #RRGGBB");
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   INSTANCE: z.enum(["osm_lat", "ac3"]),
@@ -39,7 +49,19 @@ const envSchema = z.object({
   SOFTWARE_REPO_URL: z.string().url(),
   SITE_NAME: z.string().min(1).default("Certificados"),
   SITE_LOGO_URL: z.string().default(""),
+  SITE_FAVICON_URL: z.string().default(""),
+  SITE_PRIMARY_COLOR: hexColor("#0b3d0b"),
+  SITE_ACCENT_COLOR: hexColor("#7ebc6f"),
   SITE_FOOTER_TEXT: z.string().default(""),
+  SITE_ORG_URL: z
+    .string()
+    .default("")
+    .refine((value) => value.trim() === "" || /^https?:\/\//.test(value.trim()), "Invalid URL"),
+  SITE_ABOUT_TEXT: z.string().default(""),
+  BADGES_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
   SOFTWARE_CREDIT_ENABLED: z
     .enum(["true", "false"])
     .default("true")

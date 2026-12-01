@@ -1,3 +1,9 @@
+:root {
+  --site-primary: #0b3d0b;
+  --site-accent: transparent;
+  --site-on-primary: #ffffff;
+}
+
 body {
   margin: 0;
   font-family: "Liberation Sans", "Noto Sans", sans-serif;
@@ -42,24 +48,48 @@ input[type="number"] {
 
 button {
   background: #ffffff;
-  border: 1px solid #0b3d0b;
-  color: #0b3d0b;
+  border: 1px solid var(--site-primary);
+  color: var(--site-primary);
   border-radius: 4px;
   padding: 0.35rem 0.6rem;
   cursor: pointer;
 }
 
 button.primary {
-  background: #0b3d0b;
-  color: #ffffff;
+  background: var(--site-primary);
+  color: var(--site-on-primary);
 }
 
 button:focus,
 input:focus,
 select:focus,
 a:focus {
-  outline: 3px solid #0b3d0b;
+  outline: 3px solid var(--site-primary);
   outline-offset: 2px;
+}
+
+a {
+  color: var(--site-primary);
+}
+
+.brand-header {
+  background: var(--site-primary);
+  padding: 0.75rem 1.25rem 0;
+}
+
+.brand-header img {
+  display: block;
+  max-height: 3.25rem;
+  width: auto;
+  background: #fff;
+  padding: 0.35rem 0.55rem;
+}
+
+.brand-rule {
+  display: block;
+  height: 4px;
+  margin-top: 0.75rem;
+  background: var(--site-accent);
 }
 
 .coords {
@@ -214,8 +244,8 @@ a:focus {
 
 .button-link {
   display: inline-block;
-  background: #0b3d0b;
-  color: #fff;
+  background: var(--site-primary);
+  color: var(--site-on-primary);
   text-decoration: none;
   border-radius: 4px;
   padding: 0.5rem 0.9rem;
@@ -240,7 +270,7 @@ button:disabled {
 }
 
 dialog {
-  border: 1px solid #0b3d0b;
+  border: 1px solid var(--site-primary);
   border-radius: 6px;
   max-width: 28rem;
 }

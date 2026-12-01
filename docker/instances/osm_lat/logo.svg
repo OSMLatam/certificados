@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" role="img">
+  <rect width="280" height="64" fill="#ffffff"/>
+  <circle cx="32" cy="32" r="22" fill="#0b3d0b"/>
+  <text x="66" y="42" font-family="Liberation Sans, Noto Sans, sans-serif" font-size="28" font-weight="700" fill="#0b3d0b">OSM Latam</text>
+</svg>
