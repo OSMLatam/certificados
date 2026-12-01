@@ -192,29 +192,73 @@ Lista **canónica**. El resto de la documentación solo referencia esta sección
 
 | Capacidad | Notas | Detalle en |
 |-----------|-------|------------|
-| Migración a Open Badges 3.0 + `proof` | v1.0 = **2.0 hosted** (deuda de durabilidad). Destino de autenticidad de badges = OB 3.0. IDs estables + `public_key` reservada. [06 §1.1](./06-open-badges.md#11-camino-a-open-badges-30) | [06](./06-open-badges.md), [10 §10.2](./10-diseno-codigo-y-anexos.md#102-modelo-de-autenticidad-decisión-cerrada) |
-| Firma PAdES del PDF | No en v1.0; reevaluar con OB 3.0. Las rúbricas de plantilla no son firma criptográfica. | [10 §10.2](./10-diseno-codigo-y-anexos.md#102-modelo-de-autenticidad-decisión-cerrada) |
-| API pública para terceros emisores de listas | Integraciones externas de elegibles | — |
-| Webhook de criterios externos | Tercer modo además de CSV (M1) y job (M2) | [06](./06-open-badges.md) |
+| <span id="futuro-ob3"></span>Migración a Open Badges 3.0 + `proof` | v1.0 = **2.0 hosted** (deuda de durabilidad). Destino de autenticidad de badges = OB 3.0. IDs estables + `public_key` reservada. [06 §1.1](./06-open-badges.md#11-camino-a-open-badges-30) | [06](./06-open-badges.md), [10 §10.2](./10-diseno-codigo-y-anexos.md#102-modelo-de-autenticidad-decisión-cerrada) |
+| <span id="futuro-pades"></span>Firma PAdES del PDF | No en v1.0; reevaluar con OB 3.0. Las rúbricas de plantilla no son firma criptográfica. | [10 §10.2](./10-diseno-codigo-y-anexos.md#102-modelo-de-autenticidad-decisión-cerrada) |
+| <span id="futuro-api-terceros"></span>API pública para terceros emisores de listas | Integraciones externas de elegibles | — |
+| <span id="futuro-webhook-criterios"></span>Webhook de criterios externos | Tercer modo además de CSV (M1) y job (M2) | [06](./06-open-badges.md) |
 | Plantillas reutilizables de imagen badge | Biblioteca en admin; v1.0 = upload por BadgeClass | [06](./06-open-badges.md) |
-| Reglas OSM ampliadas | Métricas adicionales al catálogo F3 | [06](./06-open-badges.md) |
-| Instancia HOT / Tasking Manager | Badges por campañas TM (otro issuer) | — |
-| Privacidad configurable por usuario | Opt-in badges/diplomas públicos | [02](./02-historias-de-usuario.md) |
+| <span id="futuro-reglas-osm"></span>Reglas OSM ampliadas | Métricas adicionales al catálogo F3 | [06](./06-open-badges.md) |
+| <span id="futuro-hot"></span>Instancia HOT / Tasking Manager | Badges por campañas TM (otro issuer) | — |
+| <span id="futuro-privacidad"></span>Privacidad configurable por usuario | Opt-in badges/diplomas públicos | [02](./02-historias-de-usuario.md) |
 | Confirmación 2 editores para borrar eventos antiguos | Anti-compromiso de cuenta | [02](./02-historias-de-usuario.md) RBAC |
 | Emisión forzada/masiva de certificados | **Decisión cerrada:** v1.0 = solo lazy; sin ZIP de PDFs ni impresión desde el panel. Papel el mismo día = pregenerados. | [07 §3.2](./07-estados-y-ciclo-de-vida.md#32-emisión-masiva-e-impresión--decisión-cerrada) |
 | Helper local para prellenar `filename` | Leer carpeta y completar la hoja; v1.0 = plantilla CSV descargable + Excel | [03 §10](./03-modelo-de-datos.md), [02](./02-historias-de-usuario.md) HU-4.1 |
-| Newsletter / Listmonk | Lista con alta explícita; no reutilizar emails de certificados a ciegas | Manual ops |
-| Retención de PDFs en storage | v1.0: `issued` se conserva para verificar hasta ARCO/ops; caducidad automática por años = post-v1.0 | [02 HU-8.4](./02-historias-de-usuario.md) |
-| Portal de auto-baja del titular | v1.0 = aviso + ARCO **ops/admin** (HU-8.3, HU-8.4). Autoservicio público = post-v1.0 | [02](./02-historias-de-usuario.md), [11](./11-manuales-ops-y-usuario.md) |
-| Traducciones (i18n) | v1.0 = español; cadenas ya externalizadas — añadir locale | — |
-| Tercera instancia (u otras) | Mismo patrón: despliegue + ENV + BD + DNS | [05 §9](./05-personalizacion-multi-instancia.md#9-tercera-instancia-u-otras) |
-| Prometheus / métricas scrapeables | v1.0 = `/health` + `/ready` + correo ops. Sin `/metrics`. | [10 §8.1](./10-diseno-codigo-y-anexos.md#81-migraciones-rollback-y-alertas-ops--decisión-cerrada) |
+| <span id="futuro-newsletter"></span>Newsletter / Listmonk | Lista con alta explícita; no reutilizar emails de certificados a ciegas | Manual ops |
+| <span id="futuro-retencion-pdf"></span>Retención de PDFs en storage | v1.0: `issued` se conserva para verificar hasta ARCO/ops; caducidad automática por años = post-v1.0 | [02 HU-8.4](./02-historias-de-usuario.md) |
+| <span id="futuro-autobaja"></span>Portal de auto-baja del titular | v1.0 = aviso + ARCO **ops/admin** (HU-8.3, HU-8.4). Autoservicio público = post-v1.0 | [02](./02-historias-de-usuario.md), [11](./11-manuales-ops-y-usuario.md) |
+| <span id="futuro-i18n"></span>Traducciones (i18n) | v1.0 = español; cadenas ya externalizadas — añadir locale | — |
+| <span id="futuro-tercera-instancia"></span>Tercera instancia (u otras) | Mismo patrón: despliegue + ENV + BD + DNS | [05 §9](./05-personalizacion-multi-instancia.md#9-tercera-instancia-u-otras) |
+| <span id="futuro-prometheus"></span>Prometheus / métricas scrapeables | v1.0 = `/health` + `/ready` + correo ops. Sin `/metrics`. | [10 §8.1](./10-diseno-codigo-y-anexos.md#81-migraciones-rollback-y-alertas-ops--decisión-cerrada) |
 | PDF/UA y lienzo Konva AA completo | v1.0: HTML AA; PDF no etiquetado; canvas de plantilla = excepción HU-1.6 | [02 HU-1.6](./02-historias-de-usuario.md) |
 | Verificación en lote (empleador / HR) | v1.0 = un slug por request + 60/min. Sin `verify/batch`. | [02 HU-1.3](./02-historias-de-usuario.md), [10 §10.3](./10-diseno-codigo-y-anexos.md#103-rate-limiting-y-anti-abuso-fase-1) |
-| GC automático de objetos MinIO huérfanos | v1.0 = runbook a mano (>24 h sin fila `stored_files`). PDF `issued`/`revoked` **no** se borra por GC. | [10 §4.2.2](./10-diseno-codigo-y-anexos.md) |
-| UI admin de países / roles | v1.0 = YAML + seed + redeploy | [05 §5](./05-personalizacion-multi-instancia.md) |
-| Webhooks SMTP / parser de rebotes | v1.0 = reenviar enlace a mano; bounce = logs del proveedor | [02 HU-6.1](./02-historias-de-usuario.md) |
-| Baking Open Badges (PNG con assertion) | v1.0 = hosted JSON + `/b/` + backpack; PNG es solo imagen | [06 §9–10](./06-open-badges.md) |
+| <span id="futuro-gc"></span>GC automático de objetos MinIO huérfanos | v1.0 = runbook a mano (>24 h sin fila `stored_files`). PDF `issued`/`revoked` **no** se borra por GC. | [10 §4.2.2](./10-diseno-codigo-y-anexos.md) |
+| <span id="futuro-paises-roles"></span>UI admin de países / roles | v1.0 = YAML + seed + redeploy | [05 §5](./05-personalizacion-multi-instancia.md) |
+| <span id="futuro-smtp"></span>Webhooks SMTP / parser de rebotes | v1.0 = reenviar enlace a mano; bounce = logs del proveedor | [02 HU-6.1](./02-historias-de-usuario.md) |
+| <span id="futuro-baking"></span>Baking Open Badges (PNG con assertion) | v1.0 = hosted JSON + `/b/` + backpack; PNG es solo imagen | [06 §9–10](./06-open-badges.md) |
+
+### 11.1 Versión 2 (fase 4): hoja de ruta propuesta
+
+No se implementa ahora. Agrupa el trabajo posterior a v1.0 para planearlo. La prioridad es sugerida. El detalle de cada capacidad que ya está en el catálogo sigue en la tabla de arriba; aquí solo se enlaza.
+
+#### Bloque A. Uso por programas y asistentes de IA (prioridad alta)
+
+- Llaves de API por usuario del panel: con alcance limitado (por ejemplo, solo cargar participantes de un evento, o solo lectura), fecha de vencimiento, revocables desde el panel, y cada uso registrado en `audit_log` con la llave usada.
+- Manual de la API completo y publicado (OpenAPI servido en `/api/v1/openapi.json` y una página legible), con ejemplos de los flujos comunes: crear evento, subir plantilla, cargar CSV, publicar, revocar, reemitir.
+- Conector para asistentes de IA (servidor MCP) que use esas llaves, con las mismas reglas de permisos y auditoría.
+- Guía corta «cómo cargar un evento de punta a punta» pensada para que la siga una IA o una persona nueva.
+- Relación con la tabla: [API pública para terceros emisores de listas](#futuro-api-terceros) y [Webhook de criterios externos](#futuro-webhook-criterios).
+
+#### Bloque B. Open Badges 3.0 (prioridad media, cuando un aliado lo pida)
+
+- Emitir también como credencial verificable firmada (OB 3.0), conviviendo con 2.0 hosted.
+- Implica: gestión segura de llaves de firma (guarda, rotación, plan si se pierden), perfil de emisor nuevo, pruebas con billeteras reales, y decidir si el PDF se firma (PAdES).
+- Relación con la tabla: [Migración a Open Badges 3.0 + proof](#futuro-ob3), [Firma PAdES del PDF](#futuro-pades), [Baking Open Badges](#futuro-baking).
+
+#### Bloque C. Comunidad y contacto (prioridad media)
+
+- Lista de personas que aceptaron ser contactadas sobre temas de OpenStreetMap (la casilla de consentimiento se hace en v1), con exportación para el CRM de la comunidad y baja en un clic.
+- Privacidad configurable por usuario (qué insignias o certificados se ven en público).
+- Portal de auto-baja del titular.
+- Relación con la tabla: [Newsletter / Listmonk](#futuro-newsletter), [Privacidad configurable por usuario](#futuro-privacidad), [Portal de auto-baja del titular](#futuro-autobaja).
+
+#### Bloque D. Operación (prioridad media)
+
+- Página de estado pública conectada a status.osm.lat, y métricas para monitoreo (Prometheus).
+- Avisos de rebotes de correo (webhooks del proveedor SMTP).
+- Limpieza automática de archivos huérfanos y retención de PDF por años.
+- Relación con la tabla: [Prometheus / métricas](#futuro-prometheus), [Webhooks SMTP](#futuro-smtp), [GC automático](#futuro-gc), [Retención de PDFs](#futuro-retencion-pdf).
+
+#### Bloque E. Insignias OSM ampliadas (prioridad baja)
+
+- Más métricas (ediciones por tema, validaciones en Tasking Manager, participación en mapatones), insignias por campañas del Tasking Manager, y manejo de cuentas borradas en OSM (410) con borrado del vínculo pasado un plazo.
+- Relación con la tabla: [Reglas OSM ampliadas](#futuro-reglas-osm), [Instancia HOT / Tasking Manager](#futuro-hot).
+
+#### Bloque F. Más instancias e idiomas (prioridad baja)
+
+- Instancia de AC3 y otras comunidades con el mismo patrón; traducción a portugués e inglés; panel para países y roles sin redeploy.
+- Relación con la tabla: [Tercera instancia](#futuro-tercera-instancia), [Traducciones](#futuro-i18n), [UI admin de países / roles](#futuro-paises-roles).
+
+Antes de empezar la versión 2, la versión 1 debe estar cerrada (todas sus pruebas, incluidas las de integración, en verde y documentación al día).
 
 ---
 

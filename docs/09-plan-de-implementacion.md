@@ -362,6 +362,8 @@ Las Fases 1–3 implementan **solo** la especificación v1.0. El catálogo post-
 
 → [01 — Visión y alcance §11](./01-vision-y-alcance.md#11-evolución-futura-post-v10)
 
+La hoja de ruta propuesta de la versión 2 (fase 4) está en [01 §11.1](./01-vision-y-alcance.md#111-versión-2-fase-4-hoja-de-ruta-propuesta).
+
 No duplicar esa lista aquí ni en otros documentos.
 
 ---
