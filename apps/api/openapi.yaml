@@ -62,6 +62,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Ready"
+  /status:
+    get:
+      tags: [Health]
+      operationId: getStatusPage
+      summary: Página pública con el estado de cada componente
+      responses:
+        "200":
+          description: HTML en español. La hora es la de la última revisión, no la de este pedido.
+          content:
+            text/html:
+              schema:
+                type: string
   /api/v1/admin/auth/osm/start:
     get:
       tags: [Auth]
@@ -1144,7 +1156,7 @@ paths:
       tags: [Admin Certificates]
       operationId: sendCertificateLink
       summary: Envía el enlace del certificado por correo
-      description: Reserva el envío antes de mandar el mensaje. Un certificado, como máximo, cada 15 minutos. Un fallo de SMTP no consume ese tope.
+      description: Reserva el envío antes de mandar el mensaje. Un certificado, como máximo, cada 15 minutos, y la reserva se conserva si el SMTP rechaza el mensaje.
       security:
         - session: []
       parameters:
@@ -1158,8 +1170,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-        "502":
-          description: "El SMTP rechazó el envío. El mensaje explica el fallo en español y no incluye secretos."
+        "422":
+          description: El SMTP rechazó el envío. El mensaje es genérico y no incluye el host ni la causa.
         "503":
           description: El correo de salida no está configurado.
   /api/v1/admin/events/{id}/templates/{templateId}/preview:
@@ -1440,6 +1452,16 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           description: El correo de salida no está configurado.
+        "422":
+          description: El SMTP rechazó el código. No queda guardado y no cuenta para el límite de la hora.
+  /api/v1/public/me/logout:
+    post:
+      tags: [Public]
+      operationId: mapperLogout
+      summary: Cierra la sesión de OpenStreetMap en Mi cuenta
+      responses:
+        "200":
+          description: La cookie de sesión queda borrada.
   /api/v1/public/me/link-email/confirm:
     post:
       tags: [Public]

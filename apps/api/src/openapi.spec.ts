@@ -28,6 +28,7 @@ describe("openapi", () => {
     for (const required of [
       "/health",
       "/ready",
+      "/status",
       "/api/v1/admin/auth/me",
       "/api/v1/admin/users",
       "/api/v1/admin/users/{id}",
@@ -59,6 +60,7 @@ describe("openapi", () => {
       "/api/v1/admin/osm-badges/sync/{id}",
       "/api/v1/public/badges/osm",
       "/api/v1/public/me",
+      "/api/v1/public/me/logout",
       "/api/v1/public/me/link-email",
       "/api/v1/public/me/link-email/confirm",
     ]) {
