@@ -405,6 +405,12 @@ export class ParticipantsService {
             activityTitle: after.activityTitle,
           },
         });
+        if (changes.some((change) => change.field === "fullName")) {
+          await tx.badgeAssertion.updateMany({
+            where: { certificate: { participantId: current.id }, status: "pending" },
+            data: { recipientName: after.fullName ?? current.fullName },
+          });
+        }
         for (const certificate of targets) {
           await tx.certificate.update({
             where: { id: certificate.id },

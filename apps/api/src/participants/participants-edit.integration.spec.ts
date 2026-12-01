@@ -57,6 +57,10 @@ describe("participant edit", () => {
       const pending = person.certificates.find((certificate) => certificate.roleCode === "voluntario");
       assert.ok(issued && pending);
       await prisma.certificate.update({ where: { id: issued.id }, data: { status: "issued" } });
+      await prisma.badgeAssertion.updateMany({
+        where: { certificateId: issued.id },
+        data: { status: "issued", issuedAt: new Date(), recipientName: "Ana Quetama" },
+      });
       const storageKey = `certs/edit-${admin.osmId}.pdf`;
       const file = await prisma.storedFile.create({
         data: { storageKey, mimeType: "application/pdf", byteSize: 4, checksumSha256: "ab".repeat(32) },
@@ -104,6 +108,13 @@ describe("participant edit", () => {
         { field: "docTypeCode" },
         { field: "docNumber", before: null, after: "***7890" },
       ]);
+      const issuedBadge = await prisma.badgeAssertion.findUniqueOrThrow({ where: { certificateId: issued.id } });
+      assert.equal(issuedBadge.recipientName, "Ana Quetama");
+      assert.equal(issuedBadge.status, "issued");
+      const pendingBadge = await prisma.badgeAssertion.findUniqueOrThrow({ where: { certificateId: pending.id } });
+      assert.equal(pendingBadge.recipientName, "Ana Quetamá");
+      assert.equal(pendingBadge.status, "pending");
+
       const dumped = JSON.stringify(audit?.metadata);
       assert.equal(dumped.includes("Quetama"), false);
       assert.equal(dumped.includes(`ana-${admin.osmId}`), false);
