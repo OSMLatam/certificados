@@ -315,9 +315,11 @@ Un SMTP por instancia. Secretos solo en `.env`.
 
 `MAIL_ALLOWED_DOMAINS` en osm.lat es `osmlatam.org,osm.lat`. Cada dominio de esa lista necesita SPF, DKIM y DMARC del proveedor **antes** de usarse. Sin eso, el correo cae en spam o lo rechazan. Al enviar, el API vuelve a comprobar el dominio: una dirección guardada que ya no está permitida no sale.
 
+Cada remitente tiene que estar autorizado o verificado en la cuenta del proveedor SMTP: `MAIL_FROM_DEFAULT` y el remitente de cada evento. Si no lo está, el proveedor responde `550` («Account can not send emails from …») y el mensaje no sale. Eso se corrige en el proveedor, no en el código. El panel muestra «El servidor de correo rechazó el envío: revisa que el remitente esté autorizado en el proveedor». El texto del proveedor queda en el log y en `certificate_send_link_failed`, sin host ni dirección.
+
 Sin `SMTP_HOST` o sin un remitente permitido, el botón «Enviar enlace» queda deshabilitado con el texto «Falta configurar el correo de salida».
 
-El reenvío es el mismo botón. Tope: 1 cada 15 minutos por certificado y 50 por hora, contando solo los envíos que el SMTP aceptó. Si el transporte falla, la respuesta es «No se pudo enviar el correo: …» (sin clave ni usuario SMTP) y queda `audit_log` `certificate_send_link_failed`. Ese intento no gasta el tope. El envío aceptado deja `certificate_send_link`. No hay ingesta de rebotes. Si no llega, se mira el registro del proveedor y se corrige el email (`pending`) o se revoca y se da de alta de nuevo (`issued`).
+El reenvío es el mismo botón. Tope: 1 cada 15 minutos por certificado y 50 por hora. La reserva `certificate_send_link` se escribe antes de hablar con el SMTP y se conserva si el envío falla, así que un rechazo también ocupa el tope. El detalle del rechazo queda en `certificate_send_link_failed`. En `/me`, un código cuyo envío falla no se guarda y no cuenta para el límite de 5 por hora. No hay ingesta de rebotes. Si no llega, se mira el registro del proveedor y se corrige el email (`pending`) o se revoca y se da de alta de nuevo (`issued`).
 
 ---
 

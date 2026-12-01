@@ -4,6 +4,7 @@ import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
 import { validationFailed } from "../common/http";
 import { domainAllowed, formatMailbox, instanceMailbox, isEmailAddress, rejectedDomainMessage, smtpReady, type Mailbox } from "../mail/mail-address";
+import { describeMailFailure } from "../mail/mail-failure";
 import { OutboundMail, type MailSender } from "../mail/outbound-mail";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -49,12 +50,11 @@ export class SendLinkService {
       subject: `Tu certificado de ${certificate.event.name}`,
       text: `Hola.\n\nEste es el enlace de tu certificado de ${certificate.event.name}:\n${permalink}\n\n${this.env.SITE_NAME}`,
     };
-    const reservedId = await this.reserve(certificate.id, adminUserId, ipAddress, message.from, replyTo);
+    await this.reserve(certificate.id, adminUserId, ipAddress, message.from, replyTo);
     try {
       await mail.send(message);
     } catch (error) {
-      const failure = describeMailFailure(error, [this.env.SMTP_PASS, this.env.SMTP_USER]);
-      await this.prisma.auditLog.delete({ where: { id: reservedId } }).catch(() => undefined);
+      const failure = describeMailFailure(error, [this.env.SMTP_PASS, this.env.SMTP_USER, this.env.SMTP_HOST]);
       await this.prisma.auditLog
         .create({
           data: {
@@ -62,13 +62,12 @@ export class SendLinkService {
             action: "certificate_send_link_failed",
             entityType: "certificate",
             entityId: certificate.id,
-            ipAddress,
-            metadata: { from: message.from, replyTo, error: failure.detail },
+            metadata: { error: failure.detail },
           },
         })
         .catch(() => undefined);
-      this.logger.warn(failure.publicMessage);
-      throw new HttpException({ statusCode: 502, error: "Bad Gateway", message: failure.publicMessage }, 502);
+      this.logger.warn(failure.detail);
+      throw new HttpException({ statusCode: 422, error: "Unprocessable Entity", message: failure.publicMessage }, 422);
     }
     return { ok: true };
   }
@@ -130,20 +129,6 @@ export class SendLinkController {
   send(@Req() request: AdminRequest & { ip?: string }, @Param("id") id: string) {
     return this.links.send(request.adminUser!.id, id, request.ip ?? null, this.mail);
   }
-}
-
-export function describeMailFailure(error: unknown, secrets: string[]): { detail: string; publicMessage: string } {
-  const raw = error instanceof Error && error.message.trim() ? error.message : "el servidor de correo rechazó el envío";
-  let detail = raw.replace(/\s+/g, " ").trim();
-  for (const secret of secrets) {
-    if (secret) {
-      detail = detail.split(secret).join("***");
-    }
-  }
-  if (detail.length > 180) {
-    detail = `${detail.slice(0, 177)}…`;
-  }
-  return { detail, publicMessage: `No se pudo enviar el correo: ${detail}` };
 }
 
 function senderFor(

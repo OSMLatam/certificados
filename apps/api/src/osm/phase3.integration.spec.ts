@@ -198,11 +198,15 @@ describe("phase 3 osm activity", () => {
       await assert.rejects(
         () => links.send(admin.id, certificate.id, null, failing),
         (error: unknown) => {
-          if (!(error instanceof HttpException) || error.getStatus() !== 502) {
+          if (!(error instanceof HttpException) || error.getStatus() !== 422) {
             return false;
           }
           const body = JSON.stringify(error.getResponse());
-          return body.includes("No se pudo enviar el correo:") && !body.includes("s3cret-value") && !body.includes("state@osmlatam.org");
+          return (
+            body.includes("revisa que el remitente esté autorizado") &&
+            !body.includes("s3cret-value") &&
+            !body.includes("state@osmlatam.org")
+          );
         },
       );
       const failedSend = await prisma.auditLog.findFirst({
@@ -210,7 +214,9 @@ describe("phase 3 osm activity", () => {
       });
       assert.ok(failedSend);
       assert.equal(JSON.stringify(failedSend.metadata).includes("s3cret-value"), false);
-      assert.equal(await prisma.auditLog.count({ where: { action: "certificate_send_link", entityId: certificate.id } }), 0);
+      assert.equal(JSON.stringify(failedSend.metadata).includes("state@osmlatam.org"), false);
+      assert.equal(await prisma.auditLog.count({ where: { action: "certificate_send_link", entityId: certificate.id } }), 1);
+      await prisma.auditLog.deleteMany({ where: { action: "certificate_send_link", entityId: certificate.id } });
       await links.send(admin.id, certificate.id, null, mail);
 
       const token = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "");
