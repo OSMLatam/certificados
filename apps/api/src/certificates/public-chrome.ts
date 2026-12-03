@@ -46,7 +46,7 @@ ${head}
   a { color: var(--primary); }
   a:focus, button:focus, input:focus, select:focus { outline: 3px solid var(--primary); outline-offset: 2px; }
   .brand { background: var(--primary); padding: 0.75rem 1.25rem 0; }
-  .brand img { display: block; max-height: 3.25rem; width: auto; background: #fff; padding: 0.35rem 0.55rem; }
+  .brand img { display: block; max-height: 4rem; width: auto; background: #fff; padding: 0.35rem 0.55rem; }
   .brand-rule { display: block; height: 4px; margin-top: 0.75rem; background: var(--accent); }
   .skip { position: absolute; left: -999px; top: 0; background: #fff; color: #1a1a1a; padding: 0.4rem 0.6rem; }
   .skip:focus { left: 1rem; top: 1rem; }

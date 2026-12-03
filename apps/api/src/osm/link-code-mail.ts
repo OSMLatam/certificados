@@ -41,7 +41,7 @@ export function linkCodeMail(input: {
     ? `<tr><td style="height:4px;background:${input.accent};font-size:0;line-height:0;">&nbsp;</td></tr>`
     : "";
   const logo = input.logoPath
-    ? `<img src="cid:${LOGO_CID}" width="96" height="96" alt="" style="display:block;width:96px;height:96px;background:#ffffff;">`
+    ? `<img src="cid:${LOGO_CID}" width="280" height="79" alt="" style="display:block;width:280px;height:auto;background:#ffffff;">`
     : "";
   return {
     subject: `${input.code} es tu código para ${input.siteName}`,
