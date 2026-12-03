@@ -24,6 +24,10 @@ describe("instance brand colors", () => {
     assert.match(html, /sizes="32x32" href="\/assets\/favicon-32.png"/);
     assert.match(html, /sizes="16x16" href="\/assets\/favicon-16.png"/);
     assert.match(html, /apple-touch-icon" sizes="180x180" href="\/assets\/favicon-180.png"/);
+    const versioned = iconLinks("/assets/favicon-32.png?v=osm-latam");
+    assert.match(versioned, /href="\/assets\/favicon-32.png\?v=osm-latam"/);
+    assert.match(versioned, /href="\/assets\/favicon-16.png\?v=osm-latam"/);
+    assert.match(versioned, /href="\/assets\/favicon-180.png\?v=osm-latam"/);
     assert.equal(iconLinks("javascript:alert(1)"), "");
     assert.equal(safeBrandUrl("//evil.example/logo.svg"), null);
   });

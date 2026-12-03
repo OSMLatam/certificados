@@ -35,27 +35,40 @@ export function safeBrandUrl(value: string): string | null {
   return null;
 }
 
-/** The 16px and 180px files sit next to favicon-32.png. */
+/** The 16px and 180px files sit next to favicon-32.png. A query string is kept on every size. */
 export function iconLinks(faviconUrl: string): string {
   const href = safeBrandUrl(faviconUrl);
   if (!href) {
     return "";
   }
-  const links = [`<link rel="icon" type="image/png" sizes="32x32" href="${escapeAttr(href)}">`];
-  if (href.endsWith("favicon-32.png")) {
-    const directory = href.slice(0, -"favicon-32.png".length);
-    links.unshift(`<link rel="icon" type="image/png" sizes="16x16" href="${escapeAttr(`${directory}favicon-16.png`)}">`);
-    links.push(`<link rel="apple-touch-icon" sizes="180x180" href="${escapeAttr(`${directory}favicon-180.png`)}">`);
+  const { path, query } = splitBrandQuery(href);
+  const links = [`<link rel="icon" type="image/png" sizes="32x32" href="${escapeAttr(path + query)}">`];
+  if (path.endsWith("favicon-32.png")) {
+    const directory = path.slice(0, -"favicon-32.png".length);
+    links.unshift(`<link rel="icon" type="image/png" sizes="16x16" href="${escapeAttr(`${directory}favicon-16.png${query}`)}">`);
+    links.push(`<link rel="apple-touch-icon" sizes="180x180" href="${escapeAttr(`${directory}favicon-180.png${query}`)}">`);
   }
   return links.join("\n");
 }
 
 export function touchIconUrl(faviconUrl: string): string {
   const href = safeBrandUrl(faviconUrl);
-  if (!href?.endsWith("favicon-32.png")) {
+  if (!href) {
     return "";
   }
-  return `${href.slice(0, -"favicon-32.png".length)}favicon-180.png`;
+  const { path, query } = splitBrandQuery(href);
+  if (!path.endsWith("favicon-32.png")) {
+    return "";
+  }
+  return `${path.slice(0, -"favicon-32.png".length)}favicon-180.png${query}`;
+}
+
+function splitBrandQuery(href: string): { path: string; query: string } {
+  const mark = href.indexOf("?");
+  if (mark === -1) {
+    return { path: href, query: "" };
+  }
+  return { path: href.slice(0, mark), query: href.slice(mark) };
 }
 
 function usablePrimary(color: string): boolean {

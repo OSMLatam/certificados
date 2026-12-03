@@ -21,6 +21,9 @@ const METRICS = new Set([
   "notes_closed",
 ]);
 
+const NO_ACTIVITY_BADGES =
+  "No hay insignias de actividad para ese usuario. Para obtenerlas hay que registrarse en Mi cuenta y vincular el correo.";
+
 export type AwardeeReport = {
   rowsTotal: number;
   issued: number;
@@ -209,7 +212,7 @@ export class OsmActivityService {
           : null;
       }
       if (!user) {
-        return { message: "No hay insignias de actividad para ese usuario.", items: [] as PublicHit[] };
+        return { message: NO_ACTIVITY_BADGES, items: [] as PublicHit[] };
       }
       if (input.osmId && input.osmId !== user.id) {
         throw validationFailed([{ field: "osmId", message: "El osm_id no coincide con el usuario." }]);
@@ -225,7 +228,7 @@ export class OsmActivityService {
     }
     const profile = await this.prisma.osmProfile.findUnique({ where: { osmId: BigInt(user.id) } });
     if (!profile) {
-      return { message: "No hay insignias de actividad para ese usuario.", items: [] as PublicHit[] };
+      return { message: NO_ACTIVITY_BADGES, items: [] as PublicHit[] };
     }
     if (namesDiffer(profile.osmUsername, user.displayName) && input.osmUsername) {
       const names = rememberedUsername(profile.osmUsername, profile.previousUsernames, user.displayName);
@@ -240,7 +243,7 @@ export class OsmActivityService {
       orderBy: { issuedAt: "desc" },
     });
     if (rows.length === 0) {
-      return { message: "No hay insignias de actividad para ese usuario.", items: [] as PublicHit[] };
+      return { message: NO_ACTIVITY_BADGES, items: [] as PublicHit[] };
     }
     return {
       osmId: user.id,

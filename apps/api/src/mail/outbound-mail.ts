@@ -3,12 +3,20 @@ import nodemailer from "nodemailer";
 import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
 
+export type OutboundAttachment = {
+  filename: string;
+  path: string;
+  cid: string;
+};
+
 export type OutboundMessage = {
   from: string;
   to: string;
   replyTo: string;
   subject: string;
   text: string;
+  html?: string;
+  attachments?: OutboundAttachment[];
 };
 
 export type MailSender = {
@@ -32,6 +40,8 @@ export class OutboundMail implements MailSender {
       replyTo: message.replyTo,
       subject: message.subject,
       text: message.text,
+      html: message.html,
+      attachments: message.attachments,
     });
   }
 }

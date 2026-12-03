@@ -237,7 +237,7 @@ describe("phase 3 osm activity", () => {
       assert.equal(unlinked.badges.some((item) => item.slug === linkedBadge?.slug), true);
       assert.equal(unlinked.certificates.length, 0);
       await mappers.requestCode(cookie, linkedEmail, mail, null);
-      const code = /código es (\d{6})/.exec(sent.at(-1)?.text ?? "")?.[1];
+      const code = /^(\d{6})$/m.exec(sent.at(-1)?.text ?? "")?.[1];
       assert.ok(code);
       await mappers.confirmCode(cookie, linkedEmail, code);
       const view = await mappers.me(cookie);

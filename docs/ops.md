@@ -203,39 +203,16 @@ No se usa `migrate down`. Se restaura el par Postgres + MinIO de **antes** de es
 
 ## 8. Respaldos
 
-Cada día, y otra vez antes de publicar. Los dos archivos son un par: el `pg_dump` y el bucket del mismo momento. Retención de al menos 14 días. Copia cifrada **fuera** de este host (otro disco o servidor). El volumen de v1.0 cabe en pocos GB.
-
-En este servidor no hay un cron instalado. Los comandos de abajo son los que hay que programar. Postgres acepta `pg_dump` desde dentro del contenedor. MinIO se lee con `mc`, que ya está en la imagen; las claves salen del entorno del contenedor y no se escriben en el comando.
+Cada día, y otra vez antes de publicar. Los dos archivos son un par: el `pg_dump` y el bucket del mismo momento. Retención de 14 días. El procedimiento, el cron y la copia a Dropbox están en [manual-respaldos.md](./manual-respaldos.md).
 
 ```bash
-cd /home/certifs/certificados
-mkdir -p /home/certifs/backups
-stamp=$(date -u +%Y%m%dT%H%M%SZ)
-bucket=$(sed -n 's/^STORAGE_BUCKET=//p' .env)
-
-docker compose --profile app exec -T postgres \
-  pg_dump -U certificados -d certificados -Fc \
-  > "/home/certifs/backups/certificados-osm_lat-${stamp}.dump"
-
-docker compose --profile app exec -T minio sh -c \
-  "mc alias set local http://127.0.0.1:9000 \"\$MINIO_ROOT_USER\" \"\$MINIO_ROOT_PASSWORD\" >/dev/null \
-   && mc mirror --overwrite local/${bucket} /tmp/bucket-export \
-   && tar -C /tmp/bucket-export -cf - ." \
-  > "/home/certifs/backups/minio-osm_lat-${stamp}.tar"
+/home/certifs/certificados/scripts/respaldo-certificados.sh osm_lat
+/home/certifs/certificados/scripts/respaldo-certificados.sh ac3
 ```
 
-Cifra los dos archivos antes de sacarlos del host y borra el texto plano cuando la copia externa esté verificada:
+osm.lat queda en `/home/certifs/backups/certificados-osm_lat` y AC3 en `/home/certifs/backups/certificados-ac3`, modo `700`. El tercer archivo es el `.env` de esa fecha, modo `600`. El cron es el de `angoca`, a las 4:30 y a las 4:45. Pretalx sigue a las 3:30, como root, en `/srv/respaldos/pretalx`.
 
-```bash
-gpg --symmetric --cipher-algo AES256 "/home/certifs/backups/certificados-osm_lat-${stamp}.dump"
-gpg --symmetric --cipher-algo AES256 "/home/certifs/backups/minio-osm_lat-${stamp}.tar"
-```
-
-Para conservar 14 días de pares ya cifrados:
-
-```bash
-find /home/certifs/backups -type f -mtime +14 \( -name '*.gpg' -o -name '*.dump' -o -name '*.tar' \) -delete
-```
+La copia externa usa el remoto `dropbox:` de rclone. Mientras ese remoto no exista, el script deja el respaldo solo en el disco y lo dice en el log. El `.env` viaja en esa copia: la carpeta de Dropbox no se comparte.
 
 Los volúmenes de Postgres y MinIO tienen que estar en disco cifrado. Confírmalo en el host (`lsblk` / LUKS). La aplicación no cifra columnas: si lo hiciera, la búsqueda dejaría de funcionar.
 
@@ -245,40 +222,15 @@ Redis no se respalda. Si el contenedor se recrea, el job de la noche siguiente s
 
 ## 9. Restaurar
 
-Para el API, para que no escriba a media restauración. Postgres y MinIO siguen en marcha.
+`FECHA` es el sello del nombre, por ejemplo `2026-12-03_0430`. Sin la confirmación no cambia nada. El detalle está en [manual-respaldos.md](./manual-respaldos.md).
 
 ```bash
-cd /home/certifs/certificados
-docker compose --profile app stop api web
+/home/certifs/certificados/scripts/restaurar-certificados.sh osm_lat FECHA --confirm=RESTAURAR
 ```
 
-Base (formato custom, el de la sección 8):
+Para AC3 el primer argumento es `ac3`. El script para `api` y `web`, restaura la base y el bucket del mismo sello, los vuelve a arrancar y llama a `/ready`. No sustituye el `.env`.
 
-```bash
-docker compose --profile app exec -T postgres \
-  pg_restore --clean --if-exists --no-owner -U certificados -d certificados \
-  < /home/certifs/backups/certificados-osm_lat-FECHA.dump
-```
-
-Bucket. `FECHA` es el mismo sello que el del `.dump`. El nombre del bucket sale de `STORAGE_BUCKET` en `.env`.
-
-```bash
-bucket=$(sed -n 's/^STORAGE_BUCKET=//p' .env)
-docker compose --profile app cp /home/certifs/backups/minio-osm_lat-FECHA.tar minio:/tmp/minio.tar
-docker compose --profile app exec -T minio sh -c \
-  "rm -rf /tmp/restore && mkdir -p /tmp/restore \
-   && tar -C /tmp/restore -xf /tmp/minio.tar \
-   && mc alias set local http://127.0.0.1:9000 \"\$MINIO_ROOT_USER\" \"\$MINIO_ROOT_PASSWORD\" >/dev/null \
-   && mc mirror --overwrite /tmp/restore local/${bucket}"
-```
-
-```bash
-docker compose --profile app start api
-docker compose --profile app start web
-curl -fsS http://127.0.0.1:8006/ready
-```
-
-Abre un `/c/{slug}` que ya estuviera `issued` y descarga el PDF. Si la base volvió y el objeto no, no lances otra emisión: recupera el tar correcto.
+Abre un `/c/{slug}` que ya estuviera `issued` y descarga el PDF. Si la base volvió y el objeto no, no lances otra emisión: recupera el tar de esa misma fecha.
 
 ---
 
@@ -430,7 +382,7 @@ BADGES_ENABLED=false
 
 El túnel de Cloudflare de AC3 envía el dominio a `http://127.0.0.1:8007`. La aplicación OAuth del panel es la de AC3, con la vuelta a `https://certificados.ac3.org.co/api/v1/admin/auth/osm/callback`. El redirect público no se usa.
 
-Razón social, NIT, folio y firmantes se configuran en el panel, en Datos legales. El `.env` no los carga. El respaldo y el restore son los de las secciones 8 y 9, con el nombre `certificados-ac3` y archivos `certificados-ac3-FECHA`, para no mezclarlos con osm.lat.
+Razón social, NIT, folio y firmantes se configuran en el panel, en Datos legales. El `.env` no los carga. El respaldo y el restore son los de las secciones 8 y 9, con el argumento `ac3`. Los archivos quedan en `/home/certifs/backups/certificados-ac3`, aparte de osm.lat.
 
 ---
 

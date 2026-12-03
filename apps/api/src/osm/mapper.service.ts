@@ -3,12 +3,14 @@ import { ConflictException, HttpException, Inject, Injectable, Logger, NotFoundE
 import type { AppEnv } from "../config/env";
 import { ENV } from "../config/env.token";
 import { validationFailed } from "../common/http";
+import { brandColors } from "../certificates/brand";
 import { isEmailAddress, smtpReady } from "../mail/mail-address";
 import { describeMailFailure } from "../mail/mail-failure";
 import { PrismaService } from "../prisma/prisma.service";
 import { readCookie } from "../auth/cookies";
 import { OsmOAuthClient } from "../auth/osm-oauth.client";
 import type { MailSender } from "../mail/outbound-mail";
+import { linkCodeLogoPath, linkCodeMail } from "./link-code-mail";
 import { rememberedUsername } from "./osm-username";
 import { ContactConsentService, type ContactView } from "../privacy/contact-consent.service";
 
@@ -151,13 +153,25 @@ export class MapperService {
       });
     });
     const mailbox = this.env.MAIL_FROM_DEFAULT || this.env.SMTP_FROM;
+    const colors = brandColors(this.env.SITE_PRIMARY_COLOR, this.env.SITE_ACCENT_COLOR);
+    const composed = linkCodeMail({
+      code,
+      siteName: this.env.SITE_NAME,
+      pageUrl: `${this.env.PUBLIC_BASE_URL.replace(/\/$/, "")}/me`,
+      primary: colors.primary,
+      accent: colors.accent,
+      showAccent: colors.showAccent,
+      logoPath: linkCodeLogoPath(),
+    });
     try {
       await mail.send({
         from: mailbox,
         to: email,
         replyTo: mailbox,
-        subject: `Código para ${this.env.SITE_NAME}`,
-        text: `Tu código es ${code}. Caduca en 20 minutos. Si no lo pediste, ignora este mensaje.\n\n${this.env.SITE_NAME}`,
+        subject: composed.subject,
+        text: composed.text,
+        html: composed.html,
+        attachments: composed.attachments,
       });
     } catch (error) {
       await this.prisma.osmEmailLinkCode.delete({ where: { id: created.id } }).catch(() => undefined);
