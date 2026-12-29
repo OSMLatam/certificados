@@ -17,5 +17,6 @@ export function chromeFromEnv(env: AppEnv): PublicChrome {
     softwareName: env.SOFTWARE_NAME,
     softwareRepoUrl: env.SOFTWARE_REPO_URL,
     creditText: env.SOFTWARE_CREDIT_TEXT,
+    menuScriptUrl: env.MENU_SCRIPT_URL,
   };
 }

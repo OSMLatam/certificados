@@ -15,10 +15,12 @@ export type PublicChrome = {
   aboutText?: string;
   badgesEnabled?: boolean;
   osmPublic?: boolean;
+  menuScriptUrl?: string;
 };
 
 export function publicDocument(options: { title: string; chrome: PublicChrome; main: string; script?: string; head?: string }): string {
   const script = options.script ? `<script>\n${options.script}\n</script>` : "";
+  const menuScript = menuScriptTag(options.chrome.menuScriptUrl);
   const colors = brandColors(options.chrome.primaryColor ?? "#0b3d0b", options.chrome.accentColor ?? "#7ebc6f");
   const head = `${iconLinks(options.chrome.faviconUrl ?? "")}\n${options.head ?? ""}`;
   return `<!DOCTYPE html>
@@ -67,7 +69,7 @@ ${publicHeader(options.chrome, colors.showAccent)}
 ${options.main}
 </main>
 ${publicFooter(options.chrome)}
-${script}
+${script}${menuScript ? `\n${menuScript}` : ""}
 </body>
 </html>`;
 }
@@ -144,6 +146,14 @@ function safeHttpUrl(value: string): string | null {
     return null;
   }
   return value;
+}
+
+function menuScriptTag(menuScriptUrl: string | undefined): string {
+  const href = menuScriptUrl?.trim() ?? "";
+  if (!/^https?:\/\//.test(href)) {
+    return "";
+  }
+  return `<script src="${escapeHtml(href)}" defer></script>`;
 }
 
 function escapeHtml(value: string): string {

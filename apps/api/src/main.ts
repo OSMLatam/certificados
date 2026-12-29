@@ -14,7 +14,7 @@ loadDotenv({ path: path.resolve(__dirname, "../../../.env") });
 async function bootstrap(): Promise<void> {
   const env = loadEnv();
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  app.use(securityHeaders());
+  app.use(securityHeaders(env.MENU_SCRIPT_URL));
   if (env.TRUST_PROXY > 0) {
     app.set("trust proxy", env.TRUST_PROXY);
   }

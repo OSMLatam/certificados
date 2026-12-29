@@ -58,6 +58,11 @@ const envSchema = z.object({
     .default("")
     .refine((value) => value.trim() === "" || /^https?:\/\//.test(value.trim()), "Invalid URL"),
   SITE_ABOUT_TEXT: z.string().default(""),
+  MENU_SCRIPT_URL: z
+    .string()
+    .default("")
+    .transform((value) => value.trim())
+    .refine((value) => value === "" || /^https?:\/\//.test(value), "Invalid URL"),
   BADGES_ENABLED: z
     .enum(["true", "false"])
     .default("true")

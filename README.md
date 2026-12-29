@@ -34,6 +34,8 @@ En paralelo, **AC3** —capítulo local de la OpenStreetMap Foundation (OSMF) en
 | osm.lat | https://certificados.osm.lat | Producción; fases 1–3 |
 | AC3 | https://certificados.ac3.org.co | Mismo código (`INSTANCE=ac3`); despliegue institucional pendiente de su servidor/DNS |
 
+`MENU_SCRIPT_URL` es opcional. Si está vacía o no está definida, las páginas públicas y la CSP Report-Only quedan como hoy. Si tiene valor, cada página HTML pública carga ese script justo antes de `</body>` (`defer`) y la CSP añade el origen de la URL a `script-src` y `connect-src`. En AC3: `https://ac3colombia.github.io/menu/ac3-menu.js`. No se inyecta en PDF ni en JSON. Detalle en [`.env.example`](./.env.example).
+
 ## Manuales
 
 - **[Manual del editor](./docs/manual-editor.md)** — crear eventos, plantillas y participantes (con capturas).
