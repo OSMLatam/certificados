@@ -2,7 +2,7 @@
 
 Mismo esquema que el respaldo de pretalx en este servidor: un directorio privado, tres archivos del mismo momento, 14 días, y una copia fuera del host cuando el destino existe.
 
-Los despliegues de código de esta serie se publicaron solo en osm.lat (`/home/certifs/certificados`). AC3 (`/home/certifs/certificados-ac3`) no se tocó. El respaldo sí cubre las dos instancias, con directorios distintos para no mezclarlas.
+El respaldo cubre las dos instancias, con directorios distintos para no mezclarlas.
 
 ## Qué se guarda
 
@@ -23,7 +23,7 @@ El par es la base y el tar. Si se restaura una base con el tar de otro día, los
 | osm.lat | `/home/certifs/certificados` | `/home/certifs/backups/certificados-osm_lat` | `http://127.0.0.1:8006/ready` |
 | AC3 | `/home/certifs/certificados-ac3` | `/home/certifs/backups/certificados-ac3` | `http://127.0.0.1:8007/ready` |
 
-El directorio queda en modo `700`, igual que `/srv/respaldos/pretalx`. Pretalx corre como root porque su Postgres es el del sistema. Certificados corre como `angoca` porque la base y MinIO están en Docker y ese usuario está en el grupo `docker`. No hace falta sudo.
+El directorio queda en modo `700`, igual que `/srv/respaldos/pretalx`. El cron es de root, como el de pretalx, para usar la misma sesión de `dbxcli`. Root puede hablar con Docker.
 
 Los respaldos sueltos anteriores (`certificados-osm_lat-*.dump` y `minio-osm_lat-*.tar` en `/home/certifs/backups`) no los borra este script. Esos tar traían delante el listado de `mc`, así que `tar` no los abría; ese prefijo ya se quitó. Dos archivos del 29 de noviembre son de root y siguen en modo `644`. El directorio padre está en `700`, así que el resto de usuarios del servidor no entra.
 
@@ -36,35 +36,32 @@ A mano, desde el servidor:
 /home/certifs/certificados/scripts/respaldo-certificados.sh ac3
 ```
 
-Cron de `angoca` (pretalx va a las 3:30 y el respaldo del servidor a las 4:00):
+Cron de root, en `/etc/cron.d/respaldo-certificados` (pretalx va a las 3:30 y el respaldo del servidor a las 4:00):
 
 ```cron
-30 4 * * * /home/certifs/certificados/scripts/respaldo-certificados.sh osm_lat >> /home/angoca/respaldo-certificados-osm_lat.log 2>&1
-45 4 * * * /home/certifs/certificados/scripts/respaldo-certificados.sh ac3 >> /home/angoca/respaldo-certificados-ac3.log 2>&1
+30 4 * * * root /home/certifs/certificados/scripts/respaldo-certificados.sh osm_lat >> /var/log/respaldo-certificados-osm_lat.log 2>&1
+45 4 * * * root /home/certifs/certificados/scripts/respaldo-certificados.sh ac3 >> /var/log/respaldo-certificados-ac3.log 2>&1
 ```
 
-Antes de publicar una versión, corre el de esa instancia a mano aunque el de la madrugada ya exista. Conserva 14 días (`find -mtime +14`).
+Antes de publicar una versión, corre el de esa instancia a mano aunque el de la madrugada ya exista. Conserva 14 días, en el disco y en Dropbox.
 
 ## Copia a Dropbox
 
-En el servidor, `rclone` tiene el remoto `drive:` (Google Drive). No tiene `dropbox:`, y `dbxcli` no tiene sesión. El rsync de pretalx hacia un servidor externo sigue comentado. Hasta que exista el remoto, el script avisa y deja el respaldo solo en el disco.
+Misma cuenta que pretalx, la de AC3, con el `dbxcli` que ya está en `/usr/local/bin/dbxcli` y la sesión de root (`sudo dbxcli login`). No hace falta otra clave.
 
-Una vez, en el servidor, con una cuenta de Dropbox:
+| Qué | Dónde en Dropbox |
+| --- | --- |
+| Los tres archivos del día | `/Respaldos/certificados/osm_lat/diario/` o `.../ac3/diario/` |
+| Script, restauración y este manual | `/Respaldos/certificados/herramientas/` |
+
+El `.env` va en esa copia: la carpeta no se comparte. Si la subida falla, los archivos locales ya están escritos y el script se detiene, igual que pretalx. Lo más común es que se venza la autorización: se repite `sudo dbxcli login`.
+
+Comprobar:
 
 ```bash
-rclone config
+sudo dbxcli ls /Respaldos/certificados/osm_lat/diario
+sudo dbxcli ls /Respaldos/certificados/ac3/diario
 ```
-
-Crea un remoto llamado exactamente `dropbox` (tipo Dropbox). En un servidor sin navegador, `rclone` muestra una URL: ábrela en otra máquina, autoriza, y pega el código que devuelve. Comprueba:
-
-```bash
-rclone listremotes
-rclone lsd dropbox:certificados
-```
-
-A partir de la siguiente ejecución el script copia solo los tres archivos de esa fecha a `dropbox:certificados/osm_lat` o `dropbox:certificados/ac3`. El `.env` va en esa copia: la carpeta de Dropbox equivale a un directorio de root. No la compartas.
-
-Si la subida falla, los archivos locales ya están escritos y el script termina con error para que el log lo muestre.
 
 ## Restaurar
 
@@ -82,11 +79,4 @@ El script no sustituye el `.env`. El archivo `certificados_<instancia>_env_<fech
 
 Al terminar, `/ready` tiene que responder 200. Abre un `/c/{slug}` que ya estuviera `issued` y descarga el PDF. Si la base volvió y el PDF no, recupera el tar de la misma fecha. No lances otra emisión para rellenar el hueco.
 
-Para traer un par desde Dropbox antes de restaurar:
-
-```bash
-rclone copy dropbox:certificados/osm_lat /home/certifs/backups/certificados-osm_lat \
-  --include '*_2026-12-03_0430.*'
-chmod 700 /home/certifs/backups/certificados-osm_lat
-chmod 600 /home/certifs/backups/certificados-osm_lat/*
-```
+Si el par no está en el disco, el script lo baja de `/Respaldos/certificados/<instancia>/diario/` antes de tocar los contenedores. Hace falta la sesión de root en `dbxcli`.

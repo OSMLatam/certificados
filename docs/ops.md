@@ -210,9 +210,9 @@ Cada día, y otra vez antes de publicar. Los dos archivos son un par: el `pg_dum
 /home/certifs/certificados/scripts/respaldo-certificados.sh ac3
 ```
 
-osm.lat queda en `/home/certifs/backups/certificados-osm_lat` y AC3 en `/home/certifs/backups/certificados-ac3`, modo `700`. El tercer archivo es el `.env` de esa fecha, modo `600`. El cron es el de `angoca`, a las 4:30 y a las 4:45. Pretalx sigue a las 3:30, como root, en `/srv/respaldos/pretalx`.
+osm.lat queda en `/home/certifs/backups/certificados-osm_lat` y AC3 en `/home/certifs/backups/certificados-ac3`, modo `700`. El tercer archivo es el `.env` de esa fecha, modo `600`. El cron es de root, a las 4:30 y a las 4:45, en `/etc/cron.d/respaldo-certificados`. Pretalx sigue a las 3:30, también como root.
 
-La copia externa usa el remoto `dropbox:` de rclone. Mientras ese remoto no exista, el script deja el respaldo solo en el disco y lo dice en el log. El `.env` viaja en esa copia: la carpeta de Dropbox no se comparte.
+La copia externa usa el mismo `dbxcli` y la misma cuenta de Dropbox que pretalx: `/Respaldos/certificados/osm_lat/diario` y `/Respaldos/certificados/ac3/diario`. El `.env` viaja en esa copia: la carpeta no se comparte.
 
 Los volúmenes de Postgres y MinIO tienen que estar en disco cifrado. Confírmalo en el host (`lsblk` / LUKS). La aplicación no cifra columnas: si lo hiciera, la búsqueda dejaría de funcionar.
 

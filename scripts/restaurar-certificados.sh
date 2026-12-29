@@ -1,8 +1,10 @@
 #!/bin/bash
 # Restore one certificados instance from a paired backup made by respaldo-certificados.sh.
+# If the pair is not on disk, download it from the AC3 Dropbox (/Respaldos/certificados).
 # Stops api and web, restores Postgres and the MinIO bucket, then starts them again.
 # Does not replace .env. See docs/manual-respaldos.md.
 set -euo pipefail
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 INSTANCIA="${1:-}"
 FECHA="${2:-}"
@@ -30,11 +32,22 @@ if [ "$CONFIRMA" != "--confirm=RESTAURAR" ]; then
 fi
 
 DESTINO="/home/certifs/backups/certificados-${INSTANCIA}"
+DROPBOX="/Respaldos/certificados/${INSTANCIA}"
 bd="$DESTINO/certificados_${INSTANCIA}_bd_${FECHA}.dump"
 datos="$DESTINO/certificados_${INSTANCIA}_datos_${FECHA}.tar"
 
+mkdir -p "$DESTINO"
+chmod 700 "$DESTINO"
+if [ ! -f "$bd" ]; then
+  dbxcli get "$DROPBOX/diario/$(basename "$bd")" "$bd"
+fi
+if [ ! -f "$datos" ]; then
+  dbxcli get "$DROPBOX/diario/$(basename "$datos")" "$datos"
+fi
+chmod 600 "$bd" "$datos" 2>/dev/null || true
+
 if [ ! -f "$bd" ] || [ ! -f "$datos" ]; then
-  echo "No está el par de $FECHA en $DESTINO" >&2
+  echo "No está el par de $FECHA en $DESTINO ni en $DROPBOX/diario" >&2
   exit 1
 fi
 
