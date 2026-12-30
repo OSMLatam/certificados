@@ -20,6 +20,7 @@ export function securityHeaderOptions(menuScriptUrl = "") {
   if (origin) {
     directives["script-src"] = ["'self'", origin];
     directives["connect-src"] = ["'self'", origin];
+    directives["img-src"] = ["'self'", "data:", origin];
   }
   return {
     contentSecurityPolicy: {
