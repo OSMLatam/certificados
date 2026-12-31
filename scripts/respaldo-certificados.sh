@@ -1,5 +1,5 @@
 #!/bin/bash
-# Daily backup of one certificados instance: Postgres dump, MinIO bucket, and .env.
+# Daily backup of one certificados instance: Postgres dump, storage bucket (MinIO, Garage or other S3), and .env files.
 # Uploads to the same Dropbox account as pretalx, via dbxcli (root's saved login).
 # See docs/manual-respaldos.md.
 set -euo pipefail
@@ -26,11 +26,10 @@ cd "$DIR"
 mkdir -p "$DESTINO"
 chmod 700 "$DESTINO"
 
-bucket=$(sed -n 's/^STORAGE_BUCKET=//p' .env)
-if [ -z "$bucket" ]; then
-  echo "STORAGE_BUCKET vacío en $DIR/.env" >&2
-  exit 1
-fi
+# shellcheck source=lib-almacen.sh
+. "$HERRAMIENTAS/lib-almacen.sh"
+cargar_almacen || exit 1
+bucket="$STORAGE_BUCKET"
 
 bd="$DESTINO/certificados_${INSTANCIA}_bd_${FECHA}.dump"
 datos="$DESTINO/certificados_${INSTANCIA}_datos_${FECHA}.tar"
@@ -42,11 +41,8 @@ if ! docker compose --profile app exec -T postgres \
   exit 1
 fi
 
-if ! docker compose --profile app exec -T minio sh -c \
-  "mc alias set local http://127.0.0.1:9000 \"\$MINIO_ROOT_USER\" \"\$MINIO_ROOT_PASSWORD\" >/dev/null \
-   && rm -rf /tmp/bucket-export && mkdir -p /tmp/bucket-export \
-   && mc mirror --overwrite local/${bucket} /tmp/bucket-export >/dev/null \
-   && tar -C /tmp/bucket-export -cf - ." >"$datos"; then
+# Bucket export from the storage the api uses (MinIO, Garage or other S3).
+if ! mc_sh "mkdir -p /tmp/x && $MC_BIN mirror -q almacen/${bucket} /tmp/x >/dev/null && tar -C /tmp/x -cf - ." >"$datos"; then
   rm -f "$datos"
   exit 1
 fi
@@ -58,11 +54,14 @@ if ! docker compose --profile app exec -T postgres pg_restore -l <"$bd" >/dev/nu
 fi
 if ! tar -tf "$datos" >/dev/null; then
   rm -f "$datos"
-  echo "El tar de MinIO no se puede leer" >&2
+  echo "El tar del almacenamiento no se puede leer" >&2
   exit 1
 fi
 
 cp .env "$cfg"
+for extra in .env.storage .env.garage; do
+  [ -f "$extra" ] && cp "$extra" "${cfg%.env}${extra#.env}.env"
+done
 chmod 600 "$DESTINO"/*
 
 # 4) Dropbox: today's three files, plus the scripts and the manual (overwrite).

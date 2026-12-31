@@ -11,7 +11,7 @@ Cada ejecución deja un par y la configuración, con el mismo sello `AAAA-MM-DD_
 | Archivo | Contenido |
 | --- | --- |
 | `certificados_<instancia>_bd_<fecha>.dump` | Postgres, formato custom de `pg_dump -Fc`. Se restaura con `pg_restore`. |
-| `certificados_<instancia>_datos_<fecha>.tar` | Bucket de MinIO (PDF, logos, archivos subidos). Sin comprimir: los PDF ya lo están. |
+| `certificados_<instancia>_datos_<fecha>.tar` | Bucket del almacenamiento S3 que usa el api (MinIO, Garage u otro): PDF, logos, archivos subidos. Sin comprimir: los PDF ya lo están. |
 | `certificados_<instancia>_env_<fecha>.env` | El `.env` de esa instancia. Tiene claves. Modo `600`. |
 
 El par es la base y el tar. Si se restaura una base con el tar de otro día, los PDF no coinciden con los certificados `issued`. Redis no se respalda: la cola del job OSM se vuelve a crear al arrancar.
@@ -65,7 +65,7 @@ sudo dbxcli ls /Respaldos/certificados/ac3/diario
 
 ## Restaurar
 
-Para el API y la web para que no escriban a media restauración. Postgres y MinIO siguen en marcha. `FECHA` es el sello del nombre, por ejemplo `2026-12-03_0430`.
+Para el API y la web para que no escriban a media restauración. Postgres y el almacenamiento siguen en marcha. `FECHA` es el sello del nombre, por ejemplo `2026-12-03_0430`.
 
 ```bash
 /home/certifs/certificados/scripts/restaurar-certificados.sh osm_lat 2026-12-03_0430 --confirm=RESTAURAR
@@ -80,3 +80,11 @@ El script no sustituye el `.env`. El archivo `certificados_<instancia>_env_<fech
 Al terminar, `/ready` tiene que responder 200. Abre un `/c/{slug}` que ya estuviera `issued` y descarga el PDF. Si la base volvió y el PDF no, recupera el tar de la misma fecha. No lances otra emisión para rellenar el hueco.
 
 Si el par no está en el disco, el script lo baja de `/Respaldos/certificados/<instancia>/diario/` antes de tocar los contenedores. Hace falta la sesión de root en `dbxcli`.
+
+## Almacenamiento distinto de MinIO (por ejemplo Garage)
+
+Los scripts leen la configuración del almacenamiento de `.env` y, si existen, de `.env.storage` o `.env.garage` (gana el último valor). Así sirven igual con el MinIO del `docker-compose.yml` o con otro servicio S3 declarado en un `docker-compose.override.yml` que agregue ese archivo en `env_file` del api.
+
+El cliente `mc` corre en un contenedor temporal (imagen `MC_IMAGE`, por defecto `bitnamilegacy/minio:latest`) conectado a las mismas redes de Docker que el contenedor api. Por eso el nombre del endpoint (`minio`, `garage`, ...) se resuelve igual que para el api. Las llaves pasan por un archivo temporal `600` y no se imprimen. Con `restaurar-certificados.sh` el api está detenido, pero el contenedor existe y sus redes se leen igual.
+
+El respaldo también copia `.env.storage` o `.env.garage` junto al `.env`.

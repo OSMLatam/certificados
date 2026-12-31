@@ -1,7 +1,7 @@
 #!/bin/bash
 # Restore one certificados instance from a paired backup made by respaldo-certificados.sh.
 # If the pair is not on disk, download it from the AC3 Dropbox (/Respaldos/certificados).
-# Stops api and web, restores Postgres and the MinIO bucket, then starts them again.
+# Stops api and web, restores Postgres and the storage bucket, then starts them again.
 # Does not replace .env. See docs/manual-respaldos.md.
 set -euo pipefail
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -52,11 +52,10 @@ if [ ! -f "$bd" ] || [ ! -f "$datos" ]; then
 fi
 
 cd "$DIR"
-bucket=$(sed -n 's/^STORAGE_BUCKET=//p' .env)
-if [ -z "$bucket" ]; then
-  echo "STORAGE_BUCKET vacío en $DIR/.env" >&2
-  exit 1
-fi
+# shellcheck source=lib-almacen.sh
+. "$(cd "$(dirname "$0")" && pwd)/lib-almacen.sh"
+cargar_almacen || exit 1
+bucket="$STORAGE_BUCKET"
 
 docker compose --profile app stop api web
 
@@ -71,13 +70,8 @@ if [ "$estado" -gt 1 ]; then
   exit "$estado"
 fi
 
-docker compose --profile app cp "$datos" minio:/tmp/minio.tar
-docker compose --profile app exec -T minio sh -c \
-  "rm -rf /tmp/restore && mkdir -p /tmp/restore \
-   && tar -C /tmp/restore -xf /tmp/minio.tar \
-   && mc alias set local http://127.0.0.1:9000 \"\$MINIO_ROOT_USER\" \"\$MINIO_ROOT_PASSWORD\" >/dev/null \
-   && mc mirror --overwrite /tmp/restore local/${bucket} \
-   && rm -rf /tmp/restore /tmp/minio.tar"
+# Restore the bucket into the storage the api uses (MinIO, Garage or other S3).
+mc_sh "mkdir -p /tmp/restore && tar -C /tmp/restore -xf /datos.tar && $MC_BIN mirror --overwrite /tmp/restore almacen/${bucket}" -v "$(cd "$(dirname "$datos")" && pwd)/$(basename "$datos"):/datos.tar:ro"
 
 docker compose --profile app start api
 docker compose --profile app start web
